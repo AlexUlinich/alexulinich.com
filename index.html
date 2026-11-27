@@ -8,6 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..600;1,400..600&display=swap">
+  <script>
+    // Apply a saved theme before first paint so the page doesn't flash light.
+    try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+  </script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -21,6 +25,19 @@
       --highlight: #dcebfa;
       color-scheme: light;
     }
+
+    :root[data-theme="dark"] {
+      --paper: #181818;
+      --ink: #f2f2f2;
+      --ink-soft: #dedede;
+      --muted: #9a9a9a;
+      --link: #8cbcf0;
+      --link-line: #4a74a0;
+      --highlight: #26405c;
+      color-scheme: dark;
+    }
+
+    :root[data-theme="dark"] body { -webkit-font-smoothing: antialiased; }
 
     ::selection { background: var(--highlight); color: var(--ink); }
 
@@ -37,7 +54,23 @@
       line-height: 1.6;
     }
 
+    .masthead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+
     h1 { font-size: 36px; font-weight: 500; line-height: 1.15; color: var(--ink); }
+
+    .theme-toggle {
+      font: inherit;
+      font-size: 20px;
+      font-variant-caps: all-small-caps;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+    }
+    .theme-toggle:hover { color: var(--ink); }
+    .theme-toggle:focus-visible { outline: 1px dashed var(--link); outline-offset: 3px; }
 
     h2 {
       font-size: 22px;
@@ -78,7 +111,10 @@
 </head>
 <body>
   <header>
-    <h1>Alex Ulinich</h1>
+    <div class="masthead">
+      <h1>Alex Ulinich</h1>
+      <button class="theme-toggle" type="button" hidden>dark</button>
+    </div>
     <div class="contact">
       <p>alex <span class="obf">[dot]</span> ulinich <span class="obf">[at]</span> gmail <span class="obf">[dot]</span> com</p>
       <p>Signal: alex123 <span class="obf">[dot]</span> 45</p>
@@ -94,5 +130,29 @@
       <li>[coming soon]</li>
     </ul>
   </main>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var button = document.querySelector(".theme-toggle");
+
+      // The label names the mode a click switches to.
+      function render() {
+        var dark = root.dataset.theme === "dark";
+        button.textContent = dark ? "light" : "dark";
+        button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+      }
+
+      button.addEventListener("click", function () {
+        var dark = root.dataset.theme !== "dark";
+        if (dark) root.dataset.theme = "dark"; else delete root.dataset.theme;
+        try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (e) {}
+        render();
+      });
+
+      render();
+      button.hidden = false; // only show the toggle when JS can run it
+    })();
+  </script>
 </body>
 </html>
