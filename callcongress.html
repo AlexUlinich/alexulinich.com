@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Unlisted page: reachable by link, kept out of search results. Don't link
+       to it from index.html, and don't block it in a robots.txt: crawlers have
+       to be able to fetch the page to see this tag. -->
+  <meta name="robots" content="noindex">
+  <title>You should contact your elected representatives about AI risks.</title>
+  <meta name="description" content="If you are worried about catastrophic risks from AI, calling your elected representative seems like a great use of a short amount of time.">
+  <meta name="author" content="Alex Ulinich">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..600;1,400..600&display=swap">
+  <script>
+    // Apply a saved theme before first paint so the page doesn't flash light.
+    try { if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --paper: #fcfcfc;
+      --ink: #111;
+      --ink-soft: #222;
+      --muted: #737373;
+      --link: #2f74c0;       /* 4.7:1 on paper, passes WCAG AA */
+      --link-line: #a8cbee;  /* light blue underline */
+      --highlight: #dcebfa;
+      --quote-line: #cfcfcf;
+      color-scheme: light;
+    }
+
+    :root[data-theme="dark"] {
+      --paper: #181818;
+      --ink: #f2f2f2;
+      --ink-soft: #dedede;
+      --muted: #9a9a9a;
+      --link: #8cbcf0;
+      --link-line: #4a74a0;
+      --highlight: #26405c;
+      --quote-line: #444;
+      color-scheme: dark;
+    }
+
+    :root[data-theme="dark"] body { -webkit-font-smoothing: antialiased; }
+
+    ::selection { background: var(--highlight); color: var(--ink); }
+
+    html { background: var(--paper); }
+
+    body {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: clamp(28px, 8vh, 72px) 20px clamp(64px, 14vh, 128px);
+      background: var(--paper);
+      color: var(--ink-soft);
+      font-family: "EB Garamond", Garamond, "Times New Roman", Times, serif;
+      font-size: 18px;
+      line-height: 1.6;
+    }
+
+    .masthead {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      margin-bottom: clamp(28px, 6vh, 52px);
+      font-size: 20px;
+      font-variant-caps: all-small-caps;
+      letter-spacing: 0.07em;
+    }
+    .masthead a { color: var(--muted); text-decoration: none; }
+    .masthead a:hover { color: var(--ink); }
+
+    .theme-toggle {
+      font: inherit;
+      letter-spacing: inherit;
+      color: var(--muted);
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+    }
+    .theme-toggle:hover { color: var(--ink); }
+    .theme-toggle:focus-visible { outline: 1px dashed var(--link); outline-offset: 3px; }
+
+    .date { font-size: 16px; color: var(--muted); letter-spacing: 0.03em; margin-bottom: 4px; }
+
+    h1 {
+      font-size: clamp(29px, 7.4vw, 36px);
+      font-weight: 500;
+      line-height: 1.15;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .tldr { margin-top: 18px; }
+
+    /* The hand-drawn rule from the home page */
+    .rule {
+      display: block;
+      width: 100%;
+      aspect-ratio: 303.5 / 4.12;
+      min-height: 7px;
+      margin: 22px 0 26px;
+      fill: var(--ink);
+    }
+
+    p { margin-bottom: 0.9em; }
+    strong { font-weight: 600; color: var(--ink); }
+
+    .note { color: var(--muted); }
+
+    h2 {
+      font-size: 24px;
+      font-weight: 500;
+      line-height: 1.25;
+      color: var(--ink);
+      margin: 1.5em 0 0.4em;
+      text-wrap: balance;
+    }
+
+    /* What to say on the call */
+    blockquote {
+      margin: 1.1em 0 1.3em;
+      padding-left: 18px;
+      border-left: 2px solid var(--quote-line);
+    }
+    blockquote p:last-child { margin-bottom: 0; }
+
+    ol { padding-left: 1.4em; margin-bottom: 0.9em; }
+    li { margin-bottom: 0.35em; padding-left: 0.2em; }
+    ol ol { list-style-type: lower-alpha; margin: 0.35em 0 0; }
+
+    a {
+      color: var(--link);
+      text-decoration: underline;
+      text-decoration-color: var(--link-line);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+      transition: text-decoration-color 0.15s;
+    }
+    a:hover { text-decoration-color: currentColor; }
+    a:focus-visible { outline: 1px dashed var(--link); outline-offset: 3px; }
+
+    @media print {
+      .theme-toggle { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <a href="/">Alex Ulinich</a>
+    <button class="theme-toggle" type="button" hidden>dark</button>
+  </header>
+
+  <article>
+    <p class="date"><time datetime="2026-11-29">11.29.26</time></p>
+    <h1>You should contact your elected representatives about AI risks.</h1>
+
+    <p class="tldr"><strong>TL;DR:</strong> If you are worried about catastrophic risks from AI, calling your elected representative seems like a great use of a short amount of time. Instructions at <a href="https://letsnotalldie.com">letsnotalldie.com</a> (not my site).</p>
+
+    <svg class="rule" xmlns="http://www.w3.org/2000/svg" viewBox="21.70 36.18 303.50 4.12" preserveAspectRatio="none" aria-hidden="true"><path d="M22.40 38.38 L25.41 38.46 L28.41 38.50 L31.41 38.53 L34.41 38.56 L37.41 38.59 L40.41 38.61 L43.41 38.63 L46.41 38.65 L49.41 38.67 L52.41 38.70 L55.41 38.71 L58.41 38.73 L61.41 38.75 L64.41 38.76 L67.41 38.78 L70.41 38.79 L73.40 38.80 L76.40 38.80 L79.40 38.80 L82.40 38.80 L85.40 38.80 L88.40 38.80 L91.40 38.80 L94.40 38.80 L97.41 38.80 L100.41 38.80 L103.41 38.80 L106.41 38.80 L109.41 38.80 L112.41 38.80 L115.41 38.80 L118.41 38.80 L121.41 38.80 L124.41 38.80 L127.41 38.80 L130.41 38.80 L133.41 38.80 L136.40 38.80 L139.40 38.80 L142.40 38.80 L145.40 38.80 L148.40 38.80 L151.40 38.80 L154.40 38.80 L157.40 38.80 L160.40 38.80 L163.40 38.80 L166.40 38.80 L172.40 38.80 L175.40 38.80 L178.40 38.80 L184.40 38.80 L187.40 38.80 L190.40 38.80 L193.39 38.80 L196.39 38.80 L199.39 38.80 L202.39 38.80 L205.39 38.80 L208.39 38.80 L211.39 38.80 L214.39 38.80 L217.39 38.80 L220.39 38.80 L223.39 38.80 L226.39 38.80 L229.39 38.80 L232.39 38.80 L235.39 38.80 L238.39 38.80 L241.39 38.80 L244.39 38.80 L247.39 38.80 L250.39 38.80 L253.39 38.80 L256.39 38.80 L259.39 38.80 L262.39 38.80 L265.39 38.80 L268.39 38.80 L271.39 38.80 L274.39 38.79 L277.39 38.78 L280.39 38.77 L283.39 38.74 L286.39 38.73 L289.39 38.72 L292.39 38.70 L295.39 38.67 L298.39 38.65 L301.39 38.63 L304.40 38.61 L307.40 38.59 L310.40 38.56 L313.40 38.53 L316.40 38.50 L319.40 38.46 L322.40 38.38 L322.40 38.10 L319.40 38.02 L316.40 37.98 L313.40 37.95 L310.40 37.92 L307.40 37.89 L304.40 37.87 L301.41 37.85 L298.41 37.83 L295.41 37.81 L292.41 37.78 L289.41 37.76 L286.41 37.75 L283.41 37.74 L280.41 37.71 L277.41 37.70 L274.41 37.69 L271.41 37.68 L268.41 37.68 L265.41 37.68 L262.41 37.68 L259.41 37.68 L256.41 37.68 L253.41 37.68 L250.41 37.68 L247.41 37.68 L244.41 37.68 L241.41 37.68 L238.41 37.68 L235.41 37.68 L232.41 37.68 L229.41 37.68 L226.41 37.68 L223.41 37.68 L220.41 37.68 L217.41 37.68 L214.41 37.68 L211.41 37.68 L208.41 37.68 L205.41 37.68 L202.41 37.68 L199.41 37.68 L196.41 37.68 L193.41 37.68 L190.40 37.68 L187.40 37.68 L184.40 37.68 L178.40 37.68 L175.40 37.68 L172.40 37.68 L166.40 37.68 L163.40 37.68 L160.40 37.68 L157.40 37.68 L154.40 37.68 L151.40 37.68 L148.40 37.68 L145.40 37.68 L142.40 37.68 L139.40 37.68 L136.40 37.68 L133.39 37.68 L130.39 37.68 L127.39 37.68 L124.39 37.68 L121.39 37.68 L118.39 37.68 L115.39 37.68 L112.39 37.68 L109.39 37.68 L106.39 37.68 L103.39 37.68 L100.39 37.68 L97.39 37.68 L94.40 37.68 L91.40 37.68 L88.40 37.68 L85.40 37.68 L82.40 37.68 L79.40 37.68 L76.40 37.68 L73.40 37.68 L70.39 37.69 L67.39 37.70 L64.39 37.72 L61.39 37.73 L58.39 37.75 L55.39 37.77 L52.39 37.78 L49.39 37.81 L46.39 37.83 L43.39 37.85 L40.39 37.87 L37.39 37.89 L34.39 37.92 L31.39 37.95 L28.39 37.98 L25.39 38.02 L22.40 38.10 Z"/></svg>
+
+    <p class="note">Note: Since I wrote this post, my friend Jacob has written an <a href="https://www.lesswrong.com/posts/WgGdtPEjNniPAReWW/california-politics-seems-like-a-real-hope-for-an-ai">excellent overview</a> of the current political situation in California, I highly recommend it.</p>
+
+    <p><a href="https://metr.org/blog/2026-11-05-anthropic-ai-rd-acceleration-assessment/">Timelines might be short</a>, and <a href="https://www.dconai.org/">politicians are still not aware</a> of the risks that AI poses. If politicians know that their constituents care about AI risk, they will be more likely to introduce and vote on AI safety legislation.</p>
+
+    <p>It’s possible that most people’s windows to contribute to making AI go better are very short. In some cases, it makes sense to work on things that pay off on longer timelines, where you’re able to have more impact. But I am particularly excited about direct outreach to congresspeople because it <a href="https://www.lesswrong.com/posts/biFHYdJnMSCmW9Xou/orienting-to-1-year-agi-timelines">seems quite impactful even on extremely short timelines.</a> I expect that in the coming few years, many people will panic that they don’t have straightforward ways to contribute to AI safety. I am currently working on scaling up an effort to help people contact their elected representatives for this reason: it could become a sort-of “default” activity as other ways of contributing become less impactful.</p>
+
+    <p>National and state congresspeople have their staff keep track of the calls they get, and if an issue is called about enough, the congressperson might be informed. It seems like congresspeople pay a small but non-negligible amount of attention to the calls they receive. They might pay particular attention to calls about AI, a new issue where the political battle lines are still in flux.</p>
+
+    <p>Calling your representatives takes fifteen minutes. If you’re in the US, you can find your representatives at <a href="https://letsnotalldie.com">letsnotalldie.com</a> (awesome site made by a friend). When you call, you should say something along the lines of:</p>
+
+    <blockquote>
+      <p>Hi, my name is [your name]. I live in [your town].</p>
+      <p>I’m very worried about risks from AI. AI is developing at an unsafe speed, and putting us all in danger. We urgently need to slow down the pace of AI development and encourage safety work.</p>
+      <p>I urge [representative] to [ban the use of AI to develop more powerful AI (national rep); urge Governor Newsom to call a special session to act on his November 18 AI safety report (California rep)].</p>
+    </blockquote>
+
+    <h2>Setting up meetings is even better</h2>
+
+    <p>Congressional staff are also often willing to have short meetings with constituents to discuss their concerns. You can look up your member’s district office, request a meeting, and show up (or call in) and talk about AI risk. Staffers sometimes relay these meetings to congresspeople, and are especially likely to relay specific demands that you have.</p>
+
+    <p>I think that setting up a short meeting with congressional staff could be much more effective than calling their office, depending on who you meet with and how the meeting goes. Anecdotally, setting up meetings with representatives seems to be much easier than people expect.</p>
+
+    <h2>Some further tips for contacting representatives</h2>
+
+    <ol>
+      <li>It’s important that you come off as knowledgeable and reasonable.</li>
+      <li>If you are mostly worried about existential risks, you should say that. Don’t feel like you need to talk about surveillance or data centers because those are more “palatable” concerns.</li>
+      <li>Probably don’t attempt to contact politicians who don’t represent you (I’m unsure about this).
+        <ol>
+          <li>Offices will verify that communications are from real constituents and will not listen to you if you are not a constituent.</li>
+        </ol>
+      </li>
+      <li>Before your call/meeting, you might want to look up whether your representative has made any previous statements about AI safety, or whether there are specific pieces of legislation that you can ask them to support/oppose. <a href="https://www.dconai.org/">DConAI.org</a> is a great resource for learning about the stances of US congresspeople.
+        <ol>
+          <li>The more personalized your message, the better.</li>
+        </ol>
+      </li>
+      <li>Make your explanation of AI risk as easy for political staff to follow as possible.
+        <ol>
+          <li>Ie, instead of saying: “Current alignment techniques might not scale to superintelligent systems.” say “Even the people building these AI systems don’t fully understand how they work, or how to make sure they do what we want. That’s fine for chatbots, but it isn’t fine for something smarter than us.”</li>
+        </ol>
+      </li>
+    </ol>
+
+    <p><strong>If you plan to schedule a longer meeting with congressional staff, you should prepare.</strong> I recommend these guides:</p>
+
+    <ol>
+      <li><a href="https://pauseai.info/us-lobby-guide">US Lobbying Guide (PauseAI)</a></li>
+      <li><a href="https://www.lesswrong.com/posts/Xwrajm92fdjd7cqnN/what-we-learned-from-briefing-70-lawmakers-on-the-threat">What We Learned from Briefing 70+ Lawmakers on the Threat from AI (ControlAI)</a></li>
+    </ol>
+
+    <p>Consider not meeting your representatives if you don’t think you can make a good impression.</p>
+
+    <h2>Downsides</h2>
+
+    <p>Here are some downsides of AI safety lobbying that I find plausible:</p>
+
+    <ol>
+      <li>Advocacy could cause AI safety to become (more) polarized.
+        <ol>
+          <li>Only members of one party get lobbied -&gt; that party becomes associated with AI safety -&gt; the opposing party gets negatively polarized against AI safety.</li>
+        </ol>
+      </li>
+      <li>Unprepared constituents could create an impression that people who care about AI safety are offputting/unrealistic.</li>
+      <li>Advocates could spread suboptimal framings or ideas.
+        <ol>
+          <li>Framings and ideas can be suboptimal even if they are factually true. For example, they could focus attention on the wrong things.</li>
+        </ol>
+      </li>
+      <li>Drawing more attention and players to AI safety could make it harder for others to lobby for AI safety by “taking up the space.”</li>
+      <li>Accidentally pushing policies that are harmful.</li>
+    </ol>
+  </article>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var button = document.querySelector(".theme-toggle");
+
+      // The label names the mode a click switches to.
+      function render() {
+        var dark = root.dataset.theme === "dark";
+        button.textContent = dark ? "light" : "dark";
+        button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+      }
+
+      button.addEventListener("click", function () {
+        var dark = root.dataset.theme !== "dark";
+        if (dark) root.dataset.theme = "dark"; else delete root.dataset.theme;
+        try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (e) {}
+        render();
+      });
+
+      render();
+      button.hidden = false; // only show the toggle when JS can run it
+    })();
+  </script>
+</body>
+</html>
