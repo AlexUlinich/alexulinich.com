@@ -381,6 +381,11 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
 .switches input:focus-visible+span,.switches button:focus-visible{outline:2px solid white;outline-offset:-3px}
 .switches label:hover,.switches button:hover{background:#23242a}
 #categories{flex:none}
+#boardDistance{margin:0 8px 6px auto;padding:3px;background:#0b0d13ed;gap:2px}
+#boardDistance b{align-self:center;margin:0 7px;font-size:14px}
+#boardDistance button{min-height:32px;min-width:32px;padding:0;font-size:15px}
+#setup input[name=distance]+span{font-size:19px}
+@media(max-height:520px){#boardDistance{margin-bottom:3px}}
 #standings[data-category=grid99]{width:min(96vw,800px)}
 #standings[data-category=grid99] #boardList{grid-template-columns:repeat(2,minmax(min(240px,84vw),1fr))}
 #standings[data-category=grid99] .courseGroup:not([data-track="1"]){display:none}
@@ -479,6 +484,16 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
    </div>
    <p>Each field has its own race and lap records.</p>
   </fieldset>
+  <fieldset><legend>Grand Prix laps</legend>
+   <div class="switches">
+    <label><input type="radio" name="distance" value="1" aria-label="1 lap"><span>1</span></label>
+    <label><input type="radio" name="distance" value="2" aria-label="2 laps"><span>2</span></label>
+    <label><input type="radio" name="distance" value="3" aria-label="3 laps"><span>3</span></label>
+    <label><input type="radio" name="distance" value="4" aria-label="4 laps"><span>4</span></label>
+    <label><input type="radio" name="distance" value="5" aria-label="5 laps"><span>5</span></label>
+   </div>
+   <p id="pitRule" aria-live="polite"></p>
+  </fieldset>
   <button class="primary" value="done">Done</button>
  </form>
 </dialog>
@@ -490,6 +505,9 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
   <button value="competitors">Competitors</button><button value="solo">Solo</button><button value="grid99">GP · 99 rivals</button>
  </div>
  <div id="boardList"></div>
+ <div id="boardDistance" class="switches" role="group" aria-label="Grand Prix leaderboard distance">
+  <b>Laps</b><button value="1" aria-label="1 lap">1</button><button value="2" aria-label="2 laps">2</button><button value="3" aria-label="3 laps">3</button><button value="4" aria-label="4 laps">4</button><button value="5" aria-label="5 laps">5</button>
+ </div>
  <template id="courseBoard">
   <section class="courseBoard">
    <h4></h4>
@@ -5576,6 +5594,12 @@ function poses(cars){
 return {poses};})();
 
 const module_pit=(()=>{
+function pitStops(laps){
+  return laps<3?0:laps===3?1:2;
+}
+function lapLabel(laps){
+  return laps===1?'1 lap':laps+' laps';
+}
 // Both the painted surface and collision model use metres to the timing
 // line, positive on approach. Pit traffic rejoins after the start gantry.
 const pit={entry:212,split:100,first:94,last:12,merge:4,wall:10.5,center:15.7,edge:21,exit:122};
@@ -5584,7 +5608,7 @@ function apron(z,w){
   return w+(pit.edge-w)*t*t*(3-2*t);
 }
 
-return {pit,apron};})();
+return {pitStops,lapLabel,pit,apron};})();
 
 const module_blaze=(()=>{
 // Burning engine cover. The flame bases travel with the sidepods, but
@@ -5868,11 +5892,15 @@ function fieldView(lap,capacity){
 return {fieldView};})();
 
 const module_settings=(()=>{
+const {pitStops}=module_pit;
 // A single Solo switch applies to every race. Remember the GP preference
 // separately so a visit to Solo never resets a driver's preferred grid.
 function raceSettings($,stored,save,changed){
   const dialog=$('setup'),form=dialog.querySelector('form');
-  const {field,grid}=form.elements;
+  const {field,grid,distance}=form.elements;
+  const saved=stored('gpLaps');
+  distance.value=/^[1-5]$/.test(saved)?saved:'3';
+  const laps=()=>Number(distance.value);
   field.value=stored('field')==='solo'?'solo':'competitors';
   grid.value=stored('grid')==='99'?'99':'19';
   function mode(index=1){
@@ -5880,17 +5908,22 @@ function raceSettings($,stored,save,changed){
   }
   function apply(){
     $('gpGrid').disabled=field.value==='solo';
-    $('settings').classList.toggle('custom',mode()!=='competitors');
+    $('settings').classList.toggle('custom',mode()!=='competitors'||laps()!==3);
+    const stops=pitStops(laps());
+    $('pitRule').textContent=stops===0?'No pit stop required. Race straight to the finish.':
+      stops===1?'Stop for 5 seconds before lap 3 or your engine will catch fire.':
+      'Stop for 5 seconds on two different laps before lap '+laps()+' or your engine will catch fire.';
   }
   apply();
   form.onchange=()=>{
     apply();
     save('field',field.value);
     save('grid',grid.value);
+    save('gpLaps',distance.value);
     changed();
   };
   $('settings').onclick=()=>dialog.showModal();
-  return {mode,busy:()=>dialog.open};
+  return {mode,laps,busy:()=>dialog.open};
 }
 
 return {raceSettings};})();
@@ -12088,7 +12121,7 @@ function carPark(B,s,side,floors,paint,crossing){
   }
 }
 
-function buildTrack(scene,gridSize=20){
+function buildTrack(scene,gridSize=20,laps=3){
   const mat=new T.MeshLambertMaterial({vertexColors:true});
   const basic=new T.MeshBasicMaterial({vertexColors:true});
   const chunks=[],lights=[],rand=noise(727);
@@ -12143,7 +12176,7 @@ function buildTrack(scene,gridSize=20){
     const here=wrap(s);
     gridMesh.visible=s<35;
     serviceMesh.visible=here>LAP-650||here<510;
-    signs.visible=s>=35&&s<2*LAP+35&&(here>LAP-920||here<35);
+    signs.visible=laps>=3&&s>=35&&s<(laps-1)*LAP+35&&(here>LAP-920||here<35);
     const p=sample(here);
     for(const {mesh,s:mid,cast} of chunks){
       const center=mesh.geometry.boundingSphere.center;
@@ -12413,7 +12446,7 @@ const module_gpRace=(()=>{
 // Open-wheel sprint. Station s is unwrapped distance along the circuit.
 // For overtaking, wake and contact only, compare positions modulo one lap.
 const {LAP,sample,widthAt,gridSlot,crest}=module_gpTrack;
-const {pit,apron}=module_pit;
+const {pit,apron,pitStops}=module_pit;
 const {abs,min,max,sign,hypot,atan2,sin,cos,sqrt,exp,floor,round}=Math;
 const clamp=(x,a,b)=>max(a,min(b,x));
 const unit=x=>clamp(x,0,1);
@@ -12427,22 +12460,43 @@ function grid(i){
   const {s,d}=gridSlot(i),p=sample(s,d);
   return {id:i,s,d,y:p.y,speed:0,lateral:0,yaw:0,pitch:Math.atan(p.slope),roll:0,
     steer:0,ay:0,slip:0,wall:0,air:false,land:0,throttle:0,brake:0,boost:0,
-    inPit:false,pitLane:false,service:0,pitted:false,failed:false,
+    inPit:false,pitLane:false,service:0,stops:0,lastStop:0,pitted:false,failed:false,
     draft:0,off:0,travel:0,vy:0,kerb:0,wake:0,impact:0,dirt:0,
     retired:false,burning:false,lower:false,crashTime:0,lastJump:-1};
 }
 
 // The same straight also holds the starting grid. Never credit a stationary
 // car at the start, or allow a rolling stop to save any of the countdown.
-function service(c,dt){
-  const remaining=(c.s<LAP?LAP:2*LAP)-c.s;
+function service(c,dt,required,deadline){
+  const lap=max(1,floor(c.s/LAP)+1);
+  const remaining=lap*LAP-c.s;
   c.inPit=c.pitLane&&remaining>=pit.last&&remaining<=pit.first;
   if(c.pitted)return;
-  if(c.s>=2*LAP){c.failed=true;return}
+  if(c.s>=deadline){c.failed=true;return}
+  // A credited stop stays locked through the exit. Even a ten-second
+  // hold or reversing into the bay cannot buy a second stop this lap.
+  if(lap<=c.lastStop)return;
   if(c.inPit && c.speed===0 && c.lateral===0){
     c.service+=dt;
-    if(c.service>=5-1e-8){c.pitted=true;c.service=5}
+    if(c.service>=5-1e-8){
+      c.service=5;
+      c.stops++;
+      c.lastStop=lap;
+      c.pitted=c.stops>=required;
+      if(!c.isPlayer&&!c.pitted){
+        // Four-lap teams use laps 1+2, 1+3 or 2+3. With five laps
+        // each group can leave a racing lap between its two stops.
+        const spacing=deadline===3*LAP&&(lap===2||c.id%4<2)?LAP:2*LAP;
+        c.stopLap+=spacing;
+        c.stop+=spacing;
+      }
+    }
   }else c.service=0;
+}
+
+// Preserve the total time spent in service for the pace controller.
+function pitTime(c){
+  return 5*c.stops+(c.service<5?c.service:0);
 }
 
 // Place rival pit boxes along the outer edge. Use the same brakes, steering
@@ -12514,7 +12568,10 @@ function drive(c,steer,gas,brake,dt){
   const off=c.off=paved?0:unit((abs(c.d)-edge-.28)/1.45);
   const curb=paved?0:unit(1-abs(abs(c.d)-edge-.05)/.84);
   c.dirt=approach(c.dirt,off,off>c.dirt?6:1.35,dt);
-  const force=c.throttle*min(27,2000/max(v,1))*(1-.78*off)*(1-.65*c.dirt)*(c.power||1)-brake*brakes(v);
+  // At walking speed a low gear must still overcome the steepest uphill
+  // runoff. Fade the launch grip out before returning to racing speed.
+  const traction=max((1-.78*off)*(1-.65*c.dirt),.46*unit(1-v/14));
+  const force=c.throttle*min(27,2000/max(v,1))*traction*(c.power||1)-brake*brakes(v);
   const aero=grip(v)*(c.tire||1)*(1+.18*(c.push||0))*(1-.32*off);
   const limit=sqrt(max(.32*aero*aero,aero*aero-.71*force*force));
   const reversing=c.steer*steer<0;
@@ -12761,7 +12818,7 @@ function chooseLine(c,cars,random,time){
 }
 
 function pilot(c,cars,random,dt,time,plans){
-  if(c.pitLane&&c.pitted){
+  if(c.pitLane&&(c.pitted||c.service===5)){
     const steer=clamp(((pit.center-c.d)*5-4*c.lateral)/grip(c.speed),-1,1);
     drive(c,steer,1,0,dt);
     c.decision=0;
@@ -12798,7 +12855,7 @@ function pilot(c,cars,random,dt,time,plans){
   // Wide grids chase staggered pace targets. Pulling everyone toward
   // the player would collapse a kilometre of traffic into a single turn.
   const player=cars[cars.length-1];
-  const gap=player.s-c.s+100*(player.service-c.service)+(c.offset||0);
+  const gap=player.s-c.s+100*(pitTime(player)-pitTime(c))+(c.offset||0);
   // Backmarkers stay distinct, but use their full pace again when
   // separated from the rest of the field by several seconds.
   const recover=unit((gap-235)/260);
@@ -12886,13 +12943,13 @@ function touch(a,b){
 
 // A late braker can lock the fronts at corner entry. Only take a risk
 // with a clear escape path and a real car in the player's field of view.
-function marshal(seed){
+function marshal(seed,laps){
   let state=seed^0x3e721ead;
   const roll=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
   roll();roll();
   const bends=[325,629,985,1254,1600,1900,2232,2451,2703];
   const windows=[];
-  for(let lap=0;lap<3;lap++){
+  for(let lap=0;lap<laps;lap++){
     const first=floor(roll()*(lap?4:3));
     for(let j=first;j<bends.length;j++){
       if(j===first||roll()<.84)windows.push(lap*LAP+bends[j]);
@@ -13015,10 +13072,11 @@ function proximity(cars){
   };
 }
 
-function createRace(seed=1,mode){
+function createRace(seed=1,mode,laps=3){
+  const required=pitStops(laps),deadline=(laps-1)*LAP;
   const big=mode==='grid99';
   const count=big?99:mode==='solo'?0:19;
-  const incidents=marshal(seed);
+  const incidents=marshal(seed,laps);
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const plans=makeLines();
   const rivals=Array.from({length:count},(_,slot)=>{
@@ -13097,7 +13155,7 @@ function createRace(seed=1,mode){
     for(const c of rivals){
       if(c.retired){retire(c,dt);continue}
       if(c.missed){runWide(c,dt);continue}
-      c.boxing=!c.pitted&&c.s>c.stopLap-252;
+      c.boxing=required>0&&!c.pitted&&c.s>c.stopLap-252;
       if(big)c.pending+=dt;
       if(big&&abs(delta(c.s-player.s))>135&&!c.boxing&&!c.pitLane&&!c.air){
         // Distant cars run at 30 Hz. Keep pit service and landings at 120 Hz.
@@ -13106,7 +13164,7 @@ function createRace(seed=1,mode){
       pilot(c,cars,random,c.pending||dt,time,plans);
       if(big)c.pending=0;
     }
-    for(const c of cars)if(!c.retired)service(c,dt);
+    if(required)for(const c of cars)if(!c.retired)service(c,dt,required,deadline);
     for(let i=0;i<cars.length;i++){
       const a=cars[i];
       if(big){for(const b of a.pairs)touch(a,b)}
@@ -13117,7 +13175,7 @@ function createRace(seed=1,mode){
       }
     }
     // A contact impulse can carry the car across the line after drive().
-    if(!player.pitted&&player.s>=2*LAP)player.failed=true;
+    if(required&&!player.pitted&&player.s>=deadline)player.failed=true;
     return player.impact;
   }
   return {player,rivals,traffic:[],step};
@@ -13818,6 +13876,7 @@ function atmosphere(scene, night) {
 return {atmosphere};})();
 
 const module_events=(()=>{
+const {pitStops}=module_pit;
 // The three events own their physics and track. Only the selected event
 // builds its geometry. Cars remain in race order throughout a restart.
 const {Group,Mesh}=module_engine;
@@ -13868,15 +13927,17 @@ const numbers=[27,18,36,42,16,98,12,33,77,84,45,7,29,31,65,8,94,50,58,22];
 const events=[
   {name:'Red Canyon XL',key:'pb-xl5',id:0,length:LENGTH,pad:BOOST.start,sample,clock:CLOCK_STEP,rate:RACE_RATE,
     create:canyonRace,build:canyonWorld,models:canyonCars},
-  {name:'Grand Prix',key:'gp3',id:1,length:GP.LAP*3,lap:GP.LAP,sample:GP.sample,clock:1/120,rate:1,
+  {name:'Grand Prix',key:'gp3',laps:3,stops:1,id:1,length:GP.LAP*3,lap:GP.LAP,sample:GP.sample,clock:1/120,rate:1,
     create:formula.createRace,build:GP.buildTrack,
     models:numbers.map((n,i)=>[makeFormula,teams[i%10],n,i===0])},
   {name:'Midnight Express',key:'city9250',id:2,length:City.LENGTH,sample:City.sample,clock:1/120,rate:1,
     create:highway.createRace,build:City.buildTrack,
     models:streets.map((col,i)=>[i===highway.bikeSlot?makeMotorcycle:makeSupercar,col,numbers[i],i===0])}
 ];
-function raceEvent(index,mode='competitors'){
-  const base=events[index];
+function raceEvent(index,mode='competitors',laps=3){
+  const original=events[index];
+  const base=original.lap&&[1,2,4,5].includes(laps)?{...original,laps,stops:pitStops(laps),length:original.lap*laps,key:'gp'+laps,
+    create:(seed,field)=>original.create(seed,field,laps)}:original;
   if(mode!=='solo'&&(mode!=='grid99'||!base.lap))return base;
   return {...base,mode,key:base.key+'-'+mode,models:mode==='solo'?base.models.slice(0,1):base.models,
     create:seed=>base.create(seed,mode)};
@@ -13889,7 +13950,7 @@ function motorTypes(event){
 function buildWorld(event,traffic){
   const scene=new Group();
   const sky=event.id?atmosphere(scene,event.id===2):null;
-  const update=event.mode==='grid99'?event.build(scene,100):event.build(scene);
+  const update=event.lap?event.build(scene,event.mode==='grid99'?100:20,event.laps):event.build(scene);
   const models=event.models.map(([make,...args],i)=>{
     const m=make(...args);
     if(i&&!m.detail)silhouette(m,...args);
@@ -14092,7 +14153,7 @@ function circuitMap(canvas,event){
   const entry=event.sample(-188),exit=event.sample(-4);
   return cars=>{
     ctx.clearRect(0,0,w,h);ctx.drawImage(route,0,0);
-    if(!cars[0].pitted&&!cars[0].failed){
+    if(event.stops&&!cars[0].pitted&&!cars[0].failed){
       ctx.beginPath();
       ctx.moveTo(x(entry)+10,y(entry));ctx.lineTo(x(exit)+10,y(exit));
       ctx.lineWidth=17;ctx.strokeStyle='#192401';ctx.stroke();
@@ -15157,9 +15218,10 @@ class AudioRig {
     if(gp){
       const wheel=Math.min(4,Math.floor((car.service||0)+.61));
       if(wheel>(this.wheels||0))this.wheel(wheel-1);
-      if(car.pitted&&!this.serviced)this.cue('go');
+      const released=car.pitted||car.service===5;
+      if(released&&!this.serviced)this.cue('go');
       this.wheels=wheel;
-      this.serviced=car.pitted;
+      this.serviced=released;
     }
     this.shift=Math.max(0,this.shift-dt);
     if (!car.air) {
@@ -15786,17 +15848,19 @@ class Pad {
 return {Pad};})();
 
 const module_leaderboard=(()=>{
+const {pitStops,lapLabel}=module_pit;
 const {clock}=module_art;
 
 const keys=['canyon','grand-prix','midnight','grand-prix-lap'];
 const shared='https://dustfall-red-canyon-rally-8k3.steepsmile32.chatgpt.site';
 // Both public URLs share one database. Local previews use their own server.
-async function request(action,index,data,mode){
+async function request(action,index,data,mode,distance){
   const root=['alexulinich.com','www.alexulinich.com','alexulinich.github.io'].includes(location.hostname)?shared:'';
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),8500);
   try{
-    const url=root+'/api/'+action+'?course='+keys[index]+'&mode='+mode;
+    const key=distance&&distance!==3?keys[index].replace('grand-prix','grand-prix-'+distance):keys[index];
+    const url=root+'/api/'+action+'?course='+key+'&mode='+mode;
     const response=await fetch(url,{signal:controller.signal,credentials:'omit',cache:'no-store',
       ...(data?{method:'POST',body:JSON.stringify(data)}:{})});
     const result=await response.json();
@@ -15812,7 +15876,7 @@ function completeRace(attempt,player){
   return player.s>=attempt.length&&!player.failed&&(!attempt.requiresPit||player.pitted);
 }
 
-function leaderboard($,stored,save,selectedMode){
+function leaderboard($,stored,save,selectedMode,selectedLaps){
   const modal=$('standings'),list=$('boardList'),refresh=$('refreshBoard');
   const form=$('publish'),field=$('nickname'),send=$('submitTime'),note=$('postStatus');
   const panels=[];
@@ -15826,6 +15890,7 @@ function leaderboard($,stored,save,selectedMode){
     heading.textContent=card.querySelector('strong').textContent;
     banner.append(card.querySelector('img').cloneNode(),heading);
     group.setAttribute('aria-labelledby',heading.id);
+    if(index===1)banner.append($('boardDistance'));
     group.append(banner);
     list.append(group);
     for(const key of index===1?[1,3]:[index]){
@@ -15840,14 +15905,21 @@ function leaderboard($,stored,save,selectedMode){
       panel.setAttribute('aria-labelledby',title);
       table.setAttribute('aria-labelledby',title);
       group.append(panel);
-      panels[key]={panel,table,rows:table.tBodies[0],status:panel.querySelector('.boardStatus'),scroller:table.parentElement};
+      panels[key]={panel,table,detail,rows:table.tBodies[0],status:panel.querySelector('.boardStatus'),scroller:table.parentElement};
     }
   });
-  let run=null,requestNumber=0,category='competitors';
+  let run=null,requestNumber=0,category='competitors',distance=3;
+  const distances=[...$('boardDistance').querySelectorAll('button')];
+  for(const button of distances)button.onclick=()=>{
+    distance=Number(button.value);
+    select(category);
+  };
   const filters=[...$('categories').querySelectorAll('button')];
   function select(mode,posted){
     category=mode;
     modal.dataset.category=mode;
+    for(const button of distances)button.setAttribute('aria-pressed',String(Number(button.value)===distance));
+    panels[1].detail.textContent=lapLabel(distance)+['',' + pit',' + 2 stops'][pitStops(distance)];
     for(const button of filters)button.setAttribute('aria-pressed',String(button.value===mode));
     for(const {table,status,scroller} of panels){
       table.hidden=true;
@@ -15867,7 +15939,7 @@ function leaderboard($,stored,save,selectedMode){
     status.textContent=data.error||(!entries.length?'No finish times yet.':'');
     status.hidden=!!entries.length;
     if(!entries.length)return;
-    const best=run?.mode!==category?null:index===3?run?.lapBest:run?.index===index?run.best:null;
+    const best=run?.mode!==category||run.index===1&&run.distance!==distance?null:index===3?run?.lapBest:run?.index===index?run.best:null;
     let rank=0,previous,found=false;
     function row(entry,position,mine){
       const tr=document.createElement('tr');
@@ -15902,7 +15974,7 @@ function leaderboard($,stored,save,selectedMode){
         status.hidden=false;
         status.textContent='Loading times…';
       }
-      const data=await request('board',index,null,category);
+      const data=await request('board',index,null,category,distance);
       if(id===requestNumber&&modal.open)show(index,data);
     }));
     if(id===requestNumber)refresh.disabled=false;
@@ -15912,6 +15984,7 @@ function leaderboard($,stored,save,selectedMode){
       modal.showModal();
       for(const {scroller} of panels)scroller.scrollTop=0;
     }
+    distance=run?.distance||selectedLaps();
     select(run?.mode||selectedMode(),posted);
   }
   $('closeBoard').onclick=()=>modal.close();
@@ -15928,7 +16001,7 @@ function leaderboard($,stored,save,selectedMode){
     note.textContent='Posting time…';
     const ticket=await attempt.ticket;
     if(attempt!==run)return;
-    const result=ticket.id?await request('finish',attempt.index,{id:ticket.id,name,ticks:attempt.ticks,splits:attempt.splits,laps:attempt.laps},attempt.mode):ticket;
+    const result=ticket.id?await request('finish',attempt.index,{id:ticket.id,name,ticks:attempt.ticks,splits:attempt.splits,laps:attempt.laps},attempt.mode,attempt.distance):ticket;
     if(attempt!==run)return;
     if(!result.best){
       note.textContent=result.error||'Could not post. Try again.';
@@ -15959,7 +16032,7 @@ function leaderboard($,stored,save,selectedMode){
       reset();
       if(location.protocol==='file:')return;
       const current=event.id,mode=event.mode||'competitors';
-      run={index:current,mode,ticket:request('start',current,{},mode),splits:[],length:event.length,requiresPit:!!event.lap,laps:event.lap?[]:undefined};
+      run={index:current,mode,distance:event.laps,ticket:request('start',current,{},mode,event.laps),splits:[],length:event.length,requiresPit:!!event.stops,laps:event.lap?[]:undefined};
     },
     lap(duration){
       if(run?.laps)run.laps.push(Math.round(duration*100));
@@ -15977,7 +16050,7 @@ function leaderboard($,stored,save,selectedMode){
       form.hidden=$('entryLine').hidden=false;
       $('postTitle').textContent=attempt.mode==='solo'?'Solo leaderboard':attempt.mode==='grid99'?'99 rivals leaderboard':'Competitors leaderboard';
       send.textContent=attempt.laps?'Post times':'Post time';
-      note.textContent=attempt.laps?'Optional. Post your three-lap race and best lap together.':'Optional. Only the fastest time per nickname counts.';
+      note.textContent=attempt.laps?'Optional. Post your '+attempt.distance+'-lap race and best lap together.':'Optional. Only the fastest time per nickname counts.';
       const ticket=await attempt.ticket;
       if(run!==attempt||ticket.id)return;
       $('entryLine').hidden=true;
@@ -15992,7 +16065,7 @@ const module_main=(()=>{
 const {scaling}=module_scaling;
 const {createPatrol}=module_patrol;
 const {poses}=module_poses;
-const {pit}=module_pit;
+const {pit,lapLabel}=module_pit;
 const {Blaze}=module_blaze;
 const {Renderer}=module_engine;
 const {fieldView}=module_field;
@@ -16021,7 +16094,7 @@ const stored=(k,otherwise='')=>{try{return localStorage.getItem('dustfall1.'+k)?
 function save(k,v){try{localStorage.setItem('dustfall1.'+k,String(v))}catch{}}
 const music=menuMusic($('playMusic'));
 const settings=raceSettings($,stored,save,updateChoices);
-const boards=leaderboard($,stored,save,settings.mode);
+const boards=leaderboard($,stored,save,settings.mode,settings.laps);
 let visibleField;
 const labels=Array.from({length:100},(_,i)=>{
   const n=i+1;
@@ -16031,11 +16104,12 @@ const choices=['start','gp','night'].map($);
 const captions=choices.map(btn=>btn.querySelector('.meta').textContent);
 function updateChoices(){
   choices.forEach((btn,index)=>{
-    const mode=settings.mode(index),e=raceEvent(index,mode);
+    const mode=settings.mode(index),e=raceEvent(index,mode,settings.laps());
     const pb=Number(stored(e.key));
     $('best'+index).textContent=pb?'Best  '+clock(pb):'';
     const tag=mode==='solo'?'Solo':mode==='grid99'?'99 rivals':'';
-    const caption=tag?captions[index].split('/')[0].trim()+'   /   '+tag:captions[index];
+    const caption=e.lap?lapLabel(e.laps)+'   /   '+(tag||['No pit stop','5s pit stop','2 pit stops'][e.stops]):
+      tag?captions[index].split('/')[0].trim()+'   /   '+tag:captions[index];
     btn.querySelector('.meta').textContent=caption;
     btn.setAttribute('aria-label',e.name+' — '+caption);
   });
@@ -16065,7 +16139,7 @@ function progress(){
   $('marks').replaceChildren();ticks.length=0;
   for(let i=0;i<=rivals.length;i++)ticks.push(marker(0));
   if(event.pad)marker(event.pad/event.length,'pad');
-  if(event.lap){marker(1/3,'split');marker(2/3,'split')}
+  if(event.lap)for(let i=1;i<event.laps;i++)marker(i/event.laps,'split');
   marker(1,'end');
   $('total').textContent=' / '+ticks.length;
 }
@@ -16136,9 +16210,10 @@ function select(index){
 }
 function choose(index){
   if(mode!=='menu')return;
-  event=raceEvent(selected=index,settings.mode(index));
+  event=raceEvent(selected=index,settings.mode(index),settings.laps());
   document.body.dataset.field=event.mode||'competitors';
   document.body.dataset.event=event.id;
+  $('pit').style.display=event.stops?'':'none';
   step=event.clock;best=Number(stored(event.key))||Infinity;
   audio.motors=motorTypes(event);audio.sample=event.sample;audio.kind=event.id;audio.lap=event.lap;
   audio.start();
@@ -16300,7 +16375,9 @@ function retire(){
   $('heading').textContent='Grand Prix  /  Engine fire';
   $('message').textContent=rivals.length?labels[rivals.length]+' place':'Retired';
   $('result').textContent='Missed pit stop  /  Did not finish';
-  $('highlights').textContent='Take the right-hand pit entrance. Stop in the green bay for 5 seconds before lap 3.';
+  $('highlights').textContent=event.stops===2?
+    player.stops+'/2 stops made. Stop for 5 seconds in the green bay on two different laps before lap '+event.laps+'.':
+    'Take the right-hand pit entrance. Stop in the green bay for 5 seconds before lap 3.';
   $('again').textContent='Race again';$('restart').style.display='none';
 }
 function simulate(input){
@@ -16316,7 +16393,7 @@ function simulate(input){
   race+=step;
   if(race<=.0000001){cueSignal();return}
   const wasAir=player.air,wasBoosted=player.boosted,wasNitro=player.boost;
-  const serviced=player.pitted,obstacle=player.lastObstacle,wall=player.wall;
+  const serviced=player.stops,obstacle=player.lastObstacle,wall=player.wall;
   // Consume a key edge once even on frames with several physics ticks.
   if(event.id===2){input.boost=boostQueued;boostQueued=false}
   const contactSpeed=session.step(input,step,previous);
@@ -16328,7 +16405,7 @@ function simulate(input){
     impact=14;audio.cue('impact');controller.impact(1);
     return;
   }
-  if(!serviced&&player.pitted)releaseTime=race;
+  if(player.stops>serviced)releaseTime=race;
   if((!wasBoosted&&player.boosted)||(event.id===2&&!wasNitro&&player.boost)){
     audio.charge();controller.impact(.63);nitros++;
   }
@@ -16367,13 +16444,18 @@ function simulate(input){
 // Keep the rule in view. Bring the countdown to the centre on pit entry.
 function pitBoard(){
   const box=$('pit'),remaining=event.lap*(laps+1)-player.s;
-  const urgent=laps===1;
-  let title='Pit stop required',info='Stop 5 s before lap 3',state='normal';
+  const left=event.stops-player.stops,available=event.laps-1-laps;
+  const urgent=left>=available,extended=event.stops===2;
+  const count=player.stops+' / '+event.stops+' stops';
+  let title=extended?count:'Pit stop required',info='Stop 5 s before lap '+event.laps,state='normal';
   if(player.failed){
     title='Engine fire';info='Pit stop missed  /  '+(rivals.length?labels[rivals.length]:'DNF');state='fail';
-  }else if(player.pitted){
-    title='Pit complete';info=player.pitLane?'Go straight to exit':'';state='done';
-    if(race-releaseTime<1.5){title='Go!';info='Merge left after the wall';state='go'}
+  }else if(player.pitted||player.service===5||race-releaseTime<1.5&&player.stops){
+    title=extended?count:'Pit complete';
+    info=player.pitLane?'Go straight to exit':left?'Pit again before lap '+event.laps:'';state='done';
+    if(race-releaseTime<1.5){title='Go!';info=extended?count+'  ·  Merge after the wall':'Merge left after the wall';state='go'}
+  }else if(left>available){
+    title='Pit window missed';info='Engine overheating';state='fail';
   }else if(player.service>0){
     title='Hold  '+(Math.ceil((5-player.service)*10)/10).toFixed(1)+' s';
     info='Stay stopped';state='service';
@@ -16388,13 +16470,14 @@ function pitBoard(){
     title=player.d>pit.wall?'Pit entrance':'Pit entrance  →';
     info='Stop in the green bay for 5 s';state='now';
   }else if(remaining<540){
-    title=(urgent?'Last pit  ':'Pit  ')+Math.ceil(remaining-pit.entry)+' m  →';
+    title=(urgent?'Pit now  ':'Pit  ')+Math.ceil(remaining-pit.entry)+' m  →';
     info='Follow the yellow arrows';state='now';
   }else if(race<3||urgent&&race-lapStart<4){
-    title=urgent?'Pit this lap':'Mandatory pit stop';
-    info=urgent?'Stop 5 s or your engine catches fire':'Stop 5 s on the right before lap 3';state='intro';
+    title=urgent?'Pit this lap':extended?'2 mandatory pit stops':'Mandatory pit stop';
+    info=urgent?(left===2?'Stop 5 s on laps '+(laps+1)+' and '+(laps+2):'Stop 5 s or your engine catches fire'):
+      extended?'5 s each on separate laps before lap '+event.laps:'Stop 5 s on the right before lap 3';state='intro';
   }else if(urgent){
-    title='Pit this lap';info='5 s stop or engine fire';state='urgent';
+    title='Pit this lap';info=extended?count+'  ·  Stop 5 s':'5 s stop or engine fire';state='urgent';
   }
   if(box.className!==state)box.className=state;
   if($('pitTitle').textContent!==title)$('pitTitle').textContent=title;
@@ -16408,11 +16491,11 @@ function hud(){
   const onBoost=player.boost>.20;
   const tag=onBoost?(event.id===2?'':'Boost'):player.draft>.2?'Draft':'';
   if(event.lap){
-    const label='Lap '+Math.min(3,1+laps)+' / 3';
+    const label='Lap '+Math.min(event.laps,1+laps)+' / '+event.laps;
     if($('sector').textContent!==label)$('sector').textContent=label;
     $('lights').hidden=race>=-.00001;
     if(race<0)for(let i=0;i<5;i++)$('light'+i).classList.toggle('on',race>=-3+i*.5-.00001);
-    pitBoard();
+    if(event.stops)pitBoard();
     if(frames%3===0||race<0)map(cars);
   }
   if(event.id===2){
