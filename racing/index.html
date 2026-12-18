@@ -372,6 +372,13 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
 #setup legend{margin-bottom:8px;font-size:15px;font-weight:900;letter-spacing:.065em}
 #setup fieldset:disabled{opacity:.42}
 #setup p{font:500 15px/1.4 var(--text);text-transform:none;color:#d3d4df;margin:.6em 0 0}
+.pitToggle{display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin:12px 0 0;font-size:15px;font-weight:900;letter-spacing:.065em}
+.pitToggle input{order:1;appearance:none;position:relative;margin:0;width:50px;height:28px;border-radius:16px;background:#464854;cursor:pointer}
+.pitToggle input:before{content:'';position:absolute;inset:4px auto auto 4px;background:white;width:20px;height:20px;border-radius:50%}
+.pitToggle input:checked{background:var(--gold)}
+.pitToggle input:checked:before{transform:translateX(22px);background:#111218}
+.pitToggle input:focus-visible{outline:2px solid white;outline-offset:3px}
+.pitToggle input:disabled,.pitToggle input:disabled+span{opacity:.55;cursor:default}
 #setup .primary{width:100%;margin:0;color:#161410;font-size:18px}
 .switches{display:flex;align-items:stretch;background:#0c0d12;gap:4px;padding:4px}
 .switches label,.switches button{position:relative;flex:1;min-width:0}
@@ -384,6 +391,9 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
 #boardDistance{margin:0 8px 6px auto;padding:3px;background:#0b0d13ed;gap:2px}
 #boardDistance b{align-self:center;margin:0 7px;font-size:14px}
 #boardDistance button{min-height:32px;min-width:32px;padding:0;font-size:15px}
+#boardDistance #boardPits{min-width:78px;margin-right:4px;background:#363946;color:#fff;font-size:14px}
+#boardDistance #boardPits[aria-pressed=true]{background:var(--gold);color:#121319}
+#boardDistance #boardPits:disabled{opacity:.58;cursor:default}
 #setup input[name=distance]+span{font-size:19px}
 @media(max-height:520px){#boardDistance{margin-bottom:3px}}
 #standings[data-category=grid99]{width:min(96vw,800px)}
@@ -482,7 +492,6 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
     <label><input type="radio" name="grid" value="19"><span>19 rivals</span></label>
     <label><input type="radio" name="grid" value="99"><span>99 rivals</span></label>
    </div>
-   <p>Each field has its own race and lap records.</p>
   </fieldset>
   <fieldset><legend>Grand Prix laps</legend>
    <div class="switches">
@@ -492,6 +501,7 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
     <label><input type="radio" name="distance" value="4" aria-label="4 laps"><span>4</span></label>
     <label><input type="radio" name="distance" value="5" aria-label="5 laps"><span>5</span></label>
    </div>
+   <label class="pitToggle"><input type="checkbox" role="switch" name="mandatory" aria-describedby="pitRule"><span>Mandatory pit stops</span></label>
    <p id="pitRule" aria-live="polite"></p>
   </fieldset>
   <button class="primary" value="done">Done</button>
@@ -506,7 +516,7 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
  </div>
  <div id="boardList"></div>
  <div id="boardDistance" class="switches" role="group" aria-label="Grand Prix leaderboard distance">
-  <b>Laps</b><button value="1" aria-label="1 lap">1</button><button value="2" aria-label="2 laps">2</button><button value="3" aria-label="3 laps">3</button><button value="4" aria-label="4 laps">4</button><button value="5" aria-label="5 laps">5</button>
+  <button id="boardPits" aria-label="Mandatory pit stops" aria-pressed="true">Pits on</button><b>Laps</b><button value="1" aria-label="1 lap">1</button><button value="2" aria-label="2 laps">2</button><button value="3" aria-label="3 laps">3</button><button value="4" aria-label="4 laps">4</button><button value="5" aria-label="5 laps">5</button>
  </div>
  <template id="courseBoard">
   <section class="courseBoard">
@@ -5897,7 +5907,9 @@ const {pitStops}=module_pit;
 // separately so a visit to Solo never resets a driver's preferred grid.
 function raceSettings($,stored,save,changed){
   const dialog=$('setup'),form=dialog.querySelector('form');
-  const {field,grid,distance}=form.elements;
+  const {field,grid,distance,mandatory}=form.elements;
+  let pitsEnabled=stored('gpPits')!=='0';
+  const pits=()=>pitsEnabled;
   const saved=stored('gpLaps');
   distance.value=/^[1-5]$/.test(saved)?saved:'3';
   const laps=()=>Number(distance.value);
@@ -5908,14 +5920,20 @@ function raceSettings($,stored,save,changed){
   }
   function apply(){
     $('gpGrid').disabled=field.value==='solo';
-    $('settings').classList.toggle('custom',mode()!=='competitors'||laps()!==3);
-    const stops=pitStops(laps());
+    $('settings').classList.toggle('custom',mode()!=='competitors'||laps()!==3||!pitsEnabled);
+    mandatory.disabled=laps()<3;
+    mandatory.checked=!mandatory.disabled&&pitsEnabled;
+    const stops=mandatory.checked?pitStops(laps()):0;
     $('pitRule').textContent=stops===0?'No pit stop required. Race straight to the finish.':
       stops===1?'Stop for 5 seconds before lap 3 or your engine will catch fire.':
       'Stop for 5 seconds on two different laps before lap '+laps()+' or your engine will catch fire.';
   }
   apply();
-  form.onchange=()=>{
+  form.onchange=e=>{
+    if(e.target===mandatory){
+      pitsEnabled=mandatory.checked;
+      save('gpPits',pitsEnabled?'1':'0');
+    }
     apply();
     save('field',field.value);
     save('grid',grid.value);
@@ -5923,7 +5941,7 @@ function raceSettings($,stored,save,changed){
     changed();
   };
   $('settings').onclick=()=>dialog.showModal();
-  return {mode,laps,busy:()=>dialog.open};
+  return {mode,laps,pits,busy:()=>dialog.open};
 }
 
 return {raceSettings};})();
@@ -12121,7 +12139,7 @@ function carPark(B,s,side,floors,paint,crossing){
   }
 }
 
-function buildTrack(scene,gridSize=20,laps=3){
+function buildTrack(scene,gridSize=20,pitLaps=2){
   const mat=new T.MeshLambertMaterial({vertexColors:true});
   const basic=new T.MeshBasicMaterial({vertexColors:true});
   const chunks=[],lights=[],rand=noise(727);
@@ -12176,7 +12194,7 @@ function buildTrack(scene,gridSize=20,laps=3){
     const here=wrap(s);
     gridMesh.visible=s<35;
     serviceMesh.visible=here>LAP-650||here<510;
-    signs.visible=laps>=3&&s>=35&&s<(laps-1)*LAP+35&&(here>LAP-920||here<35);
+    signs.visible=pitLaps>0&&s>=35&&s<pitLaps*LAP+35&&(here>LAP-920||here<35);
     const p=sample(here);
     for(const {mesh,s:mid,cast} of chunks){
       const center=mesh.geometry.boundingSphere.center;
@@ -13072,8 +13090,8 @@ function proximity(cars){
   };
 }
 
-function createRace(seed=1,mode,laps=3){
-  const required=pitStops(laps),deadline=(laps-1)*LAP;
+function createRace(seed=1,mode,laps=3,pits=true){
+  const required=pits?pitStops(laps):0,deadline=(laps-1)*LAP;
   const big=mode==='grid99';
   const count=big?99:mode==='solo'?0:19;
   const incidents=marshal(seed,laps);
@@ -13934,10 +13952,15 @@ const events=[
     create:highway.createRace,build:City.buildTrack,
     models:streets.map((col,i)=>[i===highway.bikeSlot?makeMotorcycle:makeSupercar,col,numbers[i],i===0])}
 ];
-function raceEvent(index,mode='competitors',laps=3){
+function raceEvent(index,mode='competitors',laps=3,pits=true){
   const original=events[index];
-  const base=original.lap&&[1,2,4,5].includes(laps)?{...original,laps,stops:pitStops(laps),length:original.lap*laps,key:'gp'+laps,
-    create:(seed,field)=>original.create(seed,field,laps)}:original;
+  if(![1,2,3,4,5].includes(laps))laps=3;
+  const noPit=!pits&&pitStops(laps)>0;
+  const base=original.lap&&(laps!==3||noPit)?{
+    ...original,laps,stops:pits?pitStops(laps):0,length:original.lap*laps,
+    key:'gp'+laps+(noPit?'-no-pit':''),
+    create:(seed,field)=>original.create(seed,field,laps,pits)
+  }:original;
   if(mode!=='solo'&&(mode!=='grid99'||!base.lap))return base;
   return {...base,mode,key:base.key+'-'+mode,models:mode==='solo'?base.models.slice(0,1):base.models,
     create:seed=>base.create(seed,mode)};
@@ -13950,7 +13973,7 @@ function motorTypes(event){
 function buildWorld(event,traffic){
   const scene=new Group();
   const sky=event.id?atmosphere(scene,event.id===2):null;
-  const update=event.lap?event.build(scene,event.mode==='grid99'?100:20,event.laps):event.build(scene);
+  const update=event.lap?event.build(scene,event.mode==='grid99'?100:20,event.stops?event.laps-1:0):event.build(scene);
   const models=event.models.map(([make,...args],i)=>{
     const m=make(...args);
     if(i&&!m.detail)silhouette(m,...args);
@@ -15854,12 +15877,13 @@ const {clock}=module_art;
 const keys=['canyon','grand-prix','midnight','grand-prix-lap'];
 const shared='https://dustfall-red-canyon-rally-8k3.steepsmile32.chatgpt.site';
 // Both public URLs share one database. Local previews use their own server.
-async function request(action,index,data,mode,distance){
+async function request(action,index,data,mode,distance,pits){
   const root=['alexulinich.com','www.alexulinich.com','alexulinich.github.io'].includes(location.hostname)?shared:'';
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),8500);
   try{
-    const key=distance&&distance!==3?keys[index].replace('grand-prix','grand-prix-'+distance):keys[index];
+    const suffix=distance>=3&&!pits?'-'+distance+'-no-pit':distance&&distance!==3?'-'+distance:'';
+    const key=keys[index].replace('grand-prix','grand-prix'+suffix);
     const url=root+'/api/'+action+'?course='+key+'&mode='+mode;
     const response=await fetch(url,{signal:controller.signal,credentials:'omit',cache:'no-store',
       ...(data?{method:'POST',body:JSON.stringify(data)}:{})});
@@ -15876,7 +15900,7 @@ function completeRace(attempt,player){
   return player.s>=attempt.length&&!player.failed&&(!attempt.requiresPit||player.pitted);
 }
 
-function leaderboard($,stored,save,selectedMode,selectedLaps){
+function leaderboard($,stored,save,selectedMode,selectedLaps,selectedPits){
   const modal=$('standings'),list=$('boardList'),refresh=$('refreshBoard');
   const form=$('publish'),field=$('nickname'),send=$('submitTime'),note=$('postStatus');
   const panels=[];
@@ -15908,8 +15932,10 @@ function leaderboard($,stored,save,selectedMode,selectedLaps){
       panels[key]={panel,table,detail,rows:table.tBodies[0],status:panel.querySelector('.boardStatus'),scroller:table.parentElement};
     }
   });
-  let run=null,requestNumber=0,category='competitors',distance=3;
-  const distances=[...$('boardDistance').querySelectorAll('button')];
+  let run=null,requestNumber=0,category='competitors',distance=3,pits=true;
+  const pitButton=$('boardPits');
+  pitButton.onclick=()=>{pits=!pits;select(category)};
+  const distances=[...$('boardDistance').querySelectorAll('button[value]')];
   for(const button of distances)button.onclick=()=>{
     distance=Number(button.value);
     select(category);
@@ -15919,7 +15945,11 @@ function leaderboard($,stored,save,selectedMode,selectedLaps){
     category=mode;
     modal.dataset.category=mode;
     for(const button of distances)button.setAttribute('aria-pressed',String(Number(button.value)===distance));
-    panels[1].detail.textContent=lapLabel(distance)+['',' + pit',' + 2 stops'][pitStops(distance)];
+    const stops=pits?pitStops(distance):0;
+    pitButton.disabled=distance<3;
+    pitButton.textContent=stops?'Pits on':'Pits off';
+    pitButton.setAttribute('aria-pressed',String(!!stops));
+    panels[1].detail.textContent=lapLabel(distance)+[' · No pits',' + pit',' + 2 stops'][stops];
     for(const button of filters)button.setAttribute('aria-pressed',String(button.value===mode));
     for(const {table,status,scroller} of panels){
       table.hidden=true;
@@ -15939,7 +15969,7 @@ function leaderboard($,stored,save,selectedMode,selectedLaps){
     status.textContent=data.error||(!entries.length?'No finish times yet.':'');
     status.hidden=!!entries.length;
     if(!entries.length)return;
-    const best=run?.mode!==category||run.index===1&&run.distance!==distance?null:index===3?run?.lapBest:run?.index===index?run.best:null;
+    const best=run?.mode!==category||run.index===1&&(run.distance!==distance||distance>=3&&run.requiresPit!==pits)?null:index===3?run?.lapBest:run?.index===index?run.best:null;
     let rank=0,previous,found=false;
     function row(entry,position,mine){
       const tr=document.createElement('tr');
@@ -15974,7 +16004,7 @@ function leaderboard($,stored,save,selectedMode,selectedLaps){
         status.hidden=false;
         status.textContent='Loading times…';
       }
-      const data=await request('board',index,null,category,distance);
+      const data=await request('board',index,null,category,distance,pits);
       if(id===requestNumber&&modal.open)show(index,data);
     }));
     if(id===requestNumber)refresh.disabled=false;
@@ -15985,6 +16015,7 @@ function leaderboard($,stored,save,selectedMode,selectedLaps){
       for(const {scroller} of panels)scroller.scrollTop=0;
     }
     distance=run?.distance||selectedLaps();
+    pits=run?.distance>=3?run.requiresPit:selectedPits();
     select(run?.mode||selectedMode(),posted);
   }
   $('closeBoard').onclick=()=>modal.close();
@@ -16001,7 +16032,7 @@ function leaderboard($,stored,save,selectedMode,selectedLaps){
     note.textContent='Posting time…';
     const ticket=await attempt.ticket;
     if(attempt!==run)return;
-    const result=ticket.id?await request('finish',attempt.index,{id:ticket.id,name,ticks:attempt.ticks,splits:attempt.splits,laps:attempt.laps},attempt.mode,attempt.distance):ticket;
+    const result=ticket.id?await request('finish',attempt.index,{id:ticket.id,name,ticks:attempt.ticks,splits:attempt.splits,laps:attempt.laps},attempt.mode,attempt.distance,attempt.requiresPit):ticket;
     if(attempt!==run)return;
     if(!result.best){
       note.textContent=result.error||'Could not post. Try again.';
@@ -16032,7 +16063,7 @@ function leaderboard($,stored,save,selectedMode,selectedLaps){
       reset();
       if(location.protocol==='file:')return;
       const current=event.id,mode=event.mode||'competitors';
-      run={index:current,mode,distance:event.laps,ticket:request('start',current,{},mode,event.laps),splits:[],length:event.length,requiresPit:!!event.stops,laps:event.lap?[]:undefined};
+      run={index:current,mode,distance:event.laps,ticket:request('start',current,{},mode,event.laps,!!event.stops),splits:[],length:event.length,requiresPit:!!event.stops,laps:event.lap?[]:undefined};
     },
     lap(duration){
       if(run?.laps)run.laps.push(Math.round(duration*100));
@@ -16094,7 +16125,7 @@ const stored=(k,otherwise='')=>{try{return localStorage.getItem('dustfall1.'+k)?
 function save(k,v){try{localStorage.setItem('dustfall1.'+k,String(v))}catch{}}
 const music=menuMusic($('playMusic'));
 const settings=raceSettings($,stored,save,updateChoices);
-const boards=leaderboard($,stored,save,settings.mode,settings.laps);
+const boards=leaderboard($,stored,save,settings.mode,settings.laps,settings.pits);
 let visibleField;
 const labels=Array.from({length:100},(_,i)=>{
   const n=i+1;
@@ -16104,11 +16135,12 @@ const choices=['start','gp','night'].map($);
 const captions=choices.map(btn=>btn.querySelector('.meta').textContent);
 function updateChoices(){
   choices.forEach((btn,index)=>{
-    const mode=settings.mode(index),e=raceEvent(index,mode,settings.laps());
+    const mode=settings.mode(index),e=raceEvent(index,mode,settings.laps(),settings.pits());
     const pb=Number(stored(e.key));
     $('best'+index).textContent=pb?'Best  '+clock(pb):'';
     const tag=mode==='solo'?'Solo':mode==='grid99'?'99 rivals':'';
-    const caption=e.lap?lapLabel(e.laps)+'   /   '+(tag||['No pit stop','5s pit stop','2 pit stops'][e.stops]):
+    const distance=e.lap?lapLabel(e.laps)+(tag&&e.laps>=3&&!e.stops?' · No pits':''):'';
+    const caption=e.lap?distance+'   /   '+(tag||['No pit stop','5s pit stop','2 pit stops'][e.stops]):
       tag?captions[index].split('/')[0].trim()+'   /   '+tag:captions[index];
     btn.querySelector('.meta').textContent=caption;
     btn.setAttribute('aria-label',e.name+' — '+caption);
@@ -16210,7 +16242,7 @@ function select(index){
 }
 function choose(index){
   if(mode!=='menu')return;
-  event=raceEvent(selected=index,settings.mode(index),settings.laps());
+  event=raceEvent(selected=index,settings.mode(index),settings.laps(),settings.pits());
   document.body.dataset.field=event.mode||'competitors';
   document.body.dataset.event=event.id;
   $('pit').style.display=event.stops?'':'none';
