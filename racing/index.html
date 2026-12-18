@@ -5825,17 +5825,30 @@ function fieldView(lap,capacity){
   const view=[null];
   const silence={lower:true,retired:true,air:true,speed:0,s:0,d:0,y:0,lateral:0};
   const byRange=(a,b)=>gaps[a]-gaps[b];
-  return cars=>{
-    const player=view[0]=cars[0];
+  return (cars,station=cars[0].s,outlines,sample)=>{
+    view[0]=cars[0];
     near.length=0;
     for(let i=1;i<cars.length;i++){
-      let gap=cars[i].s-player.s;
+      let gap=cars[i].s-station;
       gap-=lap*Math.round(gap/lap);
       if(cars[i].lower||gap< -16||gap>282)continue;
       gaps[i]=Math.abs(gap);
       near.push(i);
     }
-    if(near.length>capacity){near.sort(byRange);near.length=capacity}
+    if(near.length>capacity)near.sort(byRange);
+    if(outlines){
+      for(const mesh of outlines)mesh.visible=false;
+      for(let j=capacity;j<Math.min(near.length,2*capacity);j++){
+        const i=near[j],c=cars[i],preferred=(i-1)%capacity;
+        // The same livery follows each car down the stationary grid.
+        const mesh=outlines[preferred].visible?outlines.find(o=>!o.visible):outlines[preferred];
+        const p=sample(c.s,c.d);
+        mesh.visible=true;
+        mesh.position.set(p.x,c.y+.009,p.z);
+        mesh.rotation.set(c.pitch,-p.heading-c.yaw,c.roll);
+      }
+    }
+    if(near.length>capacity)near.length=capacity;
     active.length=0;
     for(const i of near)active[i]=true;
     for(let slot=0;slot<capacity;slot++){
@@ -5843,7 +5856,8 @@ function fieldView(lap,capacity){
       if(i!==null&&!active[i]){owners[i]=-1;slots[slot]=null}
     }
     for(const i of near)if(owners[i]<0){
-      const slot=slots.indexOf(null);
+      const preferred=(i-1)%capacity;
+      const slot=slots[preferred]===null?preferred:slots.indexOf(null);
       slots[slot]=i;owners[i]=slot;
     }
     for(let slot=0;slot<capacity;slot++)view[slot+1]=slots[slot]===null?silence:cars[slots[slot]];
@@ -10926,13 +10940,13 @@ function ease(x){
   x=Math.min(1,Math.max(0,x));
   return x*x*(3-2*x);
 }
-function starters(scene,mat){
+function starters(scene,mat,center=102.5){
   const crew=[gridModel(mat,true),gridModel(mat,false)];
   for(const model of crew)scene.add(model.root);
   return (s,race)=>{
     for(let i=0;i<crew.length;i++){
       const {root,arm,cloth,legs,freeArm}=crew[i],side=i?1:-1;
-      root.visible=s<-68;
+      root.visible=s<34.5-center;
       if(!root.visible)continue;
       // Cross the grid diagonally through the gaps in the staggered rows.
       // Drive every joint from race time so a restart skips straight to ready.
@@ -10941,7 +10955,7 @@ function starters(scene,mat){
       const stride=walk*PI*14+i*PI, moving=ease(f*7)*ease((1-f)*7);
       const step=sin(stride)*moving;
       const cross=ease(walk*3);
-      root.position.set(side*(.72+9.12*walk),.03*moving-.03*step*step,102.5+side*2.7*cross);
+      root.position.set(side*(.72+9.12*walk),.03*moving-.03*step*step,center+side*2.7*cross);
       root.scale.x=side;
       root.rotation.y=side*moving*(1.48-side*.61*(1-cross)+.064*step);
       legs[0].rotation.x=.386*step;
@@ -11643,10 +11657,20 @@ function paintGrid(B){
   for(let z=-148;z<12;z+=8)paint(9,z,.16,4.8);
 }
 const gridStep=5.4;
-function startingBoxes(B){
-  function paint(x,z,w,d,col=snow){B.quad([x,.019,z],[x+w,.019,z],[x+w,.019,z+d],[x,.019,z+d],col)}
-  for(let i=0;i<20;i++){
-    const x=i%2?3.7:-3.7,z=8+i*gridStep;
+function gridSlot(i){
+  return {s:-8-i*gridStep,d:i%2?3.7:-3.7};
+}
+function startingBoxes(B,count){
+  // Both the paint and the cars follow the two bends behind the straight.
+  function point(x,z){
+    const p=sample(-z,x);
+    return [p.x,p.y+.024,p.z];
+  }
+  function paint(x,z,w,d,col=snow){
+    B.quad(point(x,z),point(x+w,z),point(x+w,z+d),point(x,z+d),col);
+  }
+  for(let i=0;i<count;i++){
+    const {s,d:x}=gridSlot(i),z=-s;
     paint(x-1.57,z-2.9,3.14,.16);
     for(const dx of [-1.57,1.43])paint(x+dx,z-2.74,.14,1.16);
     paint(x-1.37,z-1.22,2.74,.13,yellow);
@@ -12064,7 +12088,7 @@ function carPark(B,s,side,floors,paint,crossing){
   }
 }
 
-function buildTrack(scene){
+function buildTrack(scene,gridSize=20){
   const mat=new T.MeshLambertMaterial({vertexColors:true});
   const basic=new T.MeshBasicMaterial({vertexColors:true});
   const chunks=[],lights=[],rand=noise(727);
@@ -12082,7 +12106,7 @@ function buildTrack(scene){
   ribbons(add);
   draw(0,paintGrid,false);
   const boxes=batch(),lane=batch(),boards=batch();
-  startingBoxes(boxes);pitLane(lane);pitBoards(boards);
+  startingBoxes(boxes,gridSize);pitLane(lane);pitBoards(boards);
   const gridMesh=new T.Mesh(boxes.geometry(),mat);
   const serviceMesh=new T.Mesh(lane.geometry(),mat);
   const signs=new T.Mesh(boards.geometry(),mat);
@@ -12114,7 +12138,7 @@ function buildTrack(scene){
   summits(terrain,api);
   add(terrain.geometry(),null,new T.MeshLambertMaterial({vertexColors:true,terrain:true}),false);
   draw(1840,B=>shore(B,api),false);
-  const wheel=panorama(scene,mat),dropFlags=starters(scene,mat);
+  const wheel=panorama(scene,mat),dropFlags=starters(scene,mat,gridSize===100?16.1:102.5);
   return (dt,s,time,race=0)=>{
     const here=wrap(s);
     gridMesh.visible=s<35;
@@ -12134,7 +12158,7 @@ function buildTrack(scene){
   };
 }
 
-return {LAP,crest,widthAt,sample,gridStep,buildTrack};})();
+return {LAP,crest,widthAt,sample,gridStep,gridSlot,buildTrack};})();
 
 const module_motorcycle=(()=>{
 // Midnight Express endurance bike. The rig rolls around the line through
@@ -12388,7 +12412,7 @@ return {silhouette};})();
 const module_gpRace=(()=>{
 // Open-wheel sprint. Station s is unwrapped distance along the circuit.
 // For overtaking, wake and contact only, compare positions modulo one lap.
-const {LAP,sample,widthAt,gridStep,crest}=module_gpTrack;
+const {LAP,sample,widthAt,gridSlot,crest}=module_gpTrack;
 const {pit,apron}=module_pit;
 const {abs,min,max,sign,hypot,atan2,sin,cos,sqrt,exp,floor,round}=Math;
 const clamp=(x,a,b)=>max(a,min(b,x));
@@ -12400,8 +12424,8 @@ const grip=v=>min(78,32+.0045*v*v);
 const brakes=v=>min(55,31+.0024*v*v);
 
 function grid(i){
-  const s=-8-i*gridStep,d=i%2?3.7:-3.7;
-  return {id:i,s,d,y:sample(s,d).y,speed:0,lateral:0,yaw:0,pitch:0,roll:0,
+  const {s,d}=gridSlot(i),p=sample(s,d);
+  return {id:i,s,d,y:p.y,speed:0,lateral:0,yaw:0,pitch:Math.atan(p.slope),roll:0,
     steer:0,ay:0,slip:0,wall:0,air:false,land:0,throttle:0,brake:0,boost:0,
     inPit:false,pitLane:false,service:0,pitted:false,failed:false,
     draft:0,off:0,travel:0,vy:0,kerb:0,wake:0,impact:0,dirt:0,
@@ -12518,7 +12542,7 @@ function drive(c,steer,gas,brake,dt){
   c.lateral=speed*sin(beta);
   // Light steering-centre damping makes small keyboard taps useful at
   // 400 km/h. A full-speed corner still requires active steering.
-  if(c.id===19 && !steer)c.lateral*=exp(-dt*1.35);
+  if(c.isPlayer && !steer)c.lateral*=exp(-dt*1.35);
   // Commit at the splitter. The service road is physically separated
   // from passing traffic until the exit, including during a full stop.
   const z=-delta(c.s),separated=z<=pit.split&&z>=pit.merge;
@@ -12998,17 +13022,12 @@ function createRace(seed=1,mode){
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const plans=makeLines();
   const rivals=Array.from({length:count},(_,slot)=>{
-    // Preserve the player's grid, flag ceremony and distance to the line.
-    // The extra field starts in staggered groups through the final bends.
     const i=slot<19?slot:(slot*7)%17;
-    const c=grid(slot<19?slot:slot+1);
-    if(slot>=19){
-      c.s=-8-19*gridStep-(slot-18)*21-floor((slot-19)/8)*27;
-      c.y=sample(c.s,c.d).y;
-    }
+    const c=grid(slot);
     if(big){
       c.pairs=[];
-      c.offset=(slot<19?19-slot:18-slot)*24;
+      // Stretch the front of the field while the rear rows contest position.
+      c.offset=(72-slot)*15;
       c.pending=0;
     }
     Object.assign(c,{skill:.47+.59*random()-.05*i-(i>13?.32:0),cautious:i>13,top:114+random()*6,release:.11+.24*random(),
@@ -13021,7 +13040,8 @@ function createRace(seed=1,mode){
     c.stopLap=LAP*(1+(c.id+early)%2);
     c.stop=c.stopLap-23-6.8*(floor(c.id/2)%10);
   }
-  const player=grid(19),cars=[...rivals,player];
+  const player=grid(big?99:19),cars=[...rivals,player];
+  player.isPlayer=true;
   if(big)player.pairs=[];
   const nearby=big?proximity(cars):null;
   let leadTime=0,tick=0;
@@ -13800,7 +13820,7 @@ return {atmosphere};})();
 const module_events=(()=>{
 // The three events own their physics and track. Only the selected event
 // builds its geometry. Cars remain in race order throughout a restart.
-const {Group}=module_engine;
+const {Group,Mesh}=module_engine;
 const {buildCourse,sample,LENGTH,BOOST}=module_course;
 const {buildDesert}=module_desert;
 const {buildLandmarks}=module_landmarks;
@@ -13869,7 +13889,7 @@ function motorTypes(event){
 function buildWorld(event,traffic){
   const scene=new Group();
   const sky=event.id?atmosphere(scene,event.id===2):null;
-  const update=event.build(scene);
+  const update=event.mode==='grid99'?event.build(scene,100):event.build(scene);
   const models=event.models.map(([make,...args],i)=>{
     const m=make(...args);
     if(i&&!m.detail)silhouette(m,...args);
@@ -13884,7 +13904,14 @@ function buildWorld(event,traffic){
       if(o.isMesh)o.castShadow=shadowMesh?shadowMesh===o:!o.material.basic;
     });
   }
-  return {scene,models,tick(dt,s,t,race){if(sky)sky(t);update(dt,s,t,race)}};
+  // The distant rows share the existing low-detail geometry and materials.
+  const outlines=event.mode==='grid99'?models.slice(1).map(m=>{
+    const {geometry,material}=m.shadowMesh;
+    const mesh=new Mesh(geometry,material);
+    scene.add(mesh);
+    return mesh;
+  }):null;
+  return {scene,models,outlines,tick(dt,s,t,race){if(sky)sky(t);update(dt,s,t,race)}};
 }
 
 return {events,raceEvent,motorTypes,buildWorld};})();
@@ -13898,7 +13925,7 @@ const limit=(n,a,b)=>Math.max(a,Math.min(b,n));
 const unit=n=>limit(n,0,1);
 const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const {cos,sin,abs}=Math;
-function chaseCamera(event){
+function chaseCamera(event,quick=false){
   const gp=event.id===1,sample=event.sample;
   const upper=gp?0:sample(firstRoof).y,lower=gp?0:sample(roofEdge).y;
   let speed=0,visualSpeed=0,bank=0,power=0,dive=0,turn=0,zoom=0,kick=0,tilt=0,bearing;
@@ -13998,7 +14025,31 @@ function chaseCamera(event){
       aim.lerp(focus.clone().add(new Vector3(0,.72,0)),intro);
     }
     let fov=limit(view+pace*(motion?17:6)+12*power-10*dive+12*zoom-6*kick-12*intro*motion,39,93);
-    if(gp&&race<1.05&&car.s< -65){
+    let gridS;
+    if(event.mode==='grid99'){
+      if(!quick&&race<-.36){
+        // Fly along the circuit, not the chord across the infield. Carry
+        // the shadow focus and the visible car pool along with the lens.
+        const wide=smooth(unit((race+6.25)/3.15));
+        const u=motion?smooth(unit((race+3.12)/2.76)):(race< -2.9?0:1);
+        const lift=sin(Math.PI*u);
+        const extra=Math.max(0,1.58/aspect-1)*(5.25+10*wide);
+        const front=-21.6-10*wide-extra;
+        const station=front+(car.s-back-front)*u;
+        const settle=smooth(unit((u-.8)/.2));
+        const loc=sample(station,car.d*settle);
+        const target=sample(station+5.5+10*wide+extra+lift*12,car.d*settle);
+        const startEye=new Vector3(loc.x,loc.y+1.35+3.45*wide+lift*10,loc.z);
+        const startAim=new Vector3(target.x,target.y+1.86-.54*wide,target.z);
+        const handoff=smooth(unit((u-.985)/.015));
+        eye.lerp(startEye,1-handoff);
+        aim.lerp(startAim,1-handoff);
+        fov+=(47+6*wide+13*lift-fov)*(1-settle);
+        gridS=station+back;
+        const center=sample(gridS);
+        focus.lerp(new Vector3(center.x,center.y,center.z),1-handoff);
+      }
+    }else if(gp&&race<1.05&&car.s< -65){
       // Hold the two starters in frame until the flags fall, then settle
       // behind the player's chassis before the first braking zone.
       const wide=motion?smooth(unit((race+6.19)/4.65)):1;
@@ -14009,7 +14060,7 @@ function chaseCamera(event){
       aim.lerp(new Vector3(0,1.86-.36*wide,102.5+advance),blend);
       fov+=(47+5*wide-fov)*blend;
     }
-    return {eye,aim,focus,bank:bank*(gp?.103:.118)+kick*(gp?.048:.019)*sin(t*31),fov};
+    return {eye,aim,focus,gridS,bank:bank*(gp?.103:.118)+kick*(gp?.048:.019)*sin(t*31),fov};
   };
 }
 
@@ -16034,7 +16085,7 @@ function changeMode(m){
     audio.update(0,player,{},false);patrol?.sound(0,player,false);
   }
 }
-function grid(){
+function grid(quick){
   session=event.create(Math.random()*4294967296>>>0);
   ({player,rivals}=session);cars=[player,...rivals,...session.traffic];
   visibleField=event.mode==='grid99'?fieldView(event.lap,event.models.length-1):null;
@@ -16056,7 +16107,7 @@ function grid(){
   motion=poses(cars);
   wreckIndex=-1;
   if(event.lap)wreck??=new Blaze(renderer);
-  follow=event.id?chaseCamera(event):null;
+  follow=event.id?chaseCamera(event,quick):null;
   impact=accum=0;lastSpeed=-1;launch=flight=0;landing=-2;
   laps=nitros=split=0;lapStart=0;bestLap=Infinity;
   peakSpeed=biggest=bestLead=0;leadingSince=-1;
@@ -16110,7 +16161,7 @@ function cueSignal(){
 }
 function start(quick=false){
   audio.start();
-  grid();race=quick?-1:event.lap?-6.6:-3;lastSignal='';stamp=performance.now();
+  grid(quick);race=quick?-1:event.lap?-6.6:-3;lastSignal='';stamp=performance.now();
   music.setMenu(false);
   boards.start(event);
   changeMode('race');cueSignal();hud();
@@ -16431,8 +16482,11 @@ window.addEventListener('resize',()=>{
 const closest=[],distance=[];
 function draw(dt,input={}){
   const blended=motion.blend(mode==='race'?Math.min(1,accum/step):1);
-  const cars=visibleField?visibleField(blended):blended;
-  const player=cars[0];
+  const player=blended[0];
+  const aspect=view.width/view.height;
+  const cam=follow?follow(player,dt,t,race,impact,aspect):camera(player,dt,t,mode,race,impact,aspect);
+  const station=cam.gridS??player.s;
+  const cars=visibleField?visibleField(blended,station,world.outlines,event.sample):blended;
   closest.length=0;
   let burning=-1;
   renderer.pursuit.fill(0);
@@ -16440,7 +16494,7 @@ function draw(dt,input={}){
   renderer.nitro=event.id===2?Math.min(1,player.boost*4):0;
   for(let i=0;i<cars.length;i++){
     const c=cars[i],m=models[i];
-    let gap=c.s-player.s;
+    let gap=c.s-station;
     if(event.lap)gap-=event.lap*Math.round(gap/event.lap);
     m.root.visible=i===0||(!c.lower&&gap> -15&&gap<280);
     // In the protected pit area a ghosted driver may pass through a
@@ -16478,8 +16532,6 @@ function draw(dt,input={}){
     contact[o]=root.position.x;contact[o+1]=root.position.y;
     contact[o+2]=root.position.z;contact[o+3]=-root.rotation.y;
   }
-  const aspect=view.width/view.height;
-  const cam=follow?follow(player,dt,t,race,impact,aspect):camera(player,dt,t,mode,race,impact,aspect);
   if(player.failed){
     // Follow the runout from the clear side of the car. The high angle
     // leaves the cockpit and the base of the smoke plume in frame.
@@ -16499,7 +16551,7 @@ function draw(dt,input={}){
     cam.aim.z+=(p.z+1.04-cam.aim.z)*k;
     cam.fov+=(48-cam.fov)*k;cam.bank*=1-k;
   }
-  world.tick(dt,player.s,t,race);
+  world.tick(dt,station,t,race);
   dust.update(dt,cars,t,event);
   renderer.render(world.scene,cam,contact);
   fire.update(dt,cars,input,t,mode,models,event);
