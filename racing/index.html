@@ -1872,6 +1872,82 @@ function tunnel(api,start,end){
   add(lamps.geometry(),(start+end)/2,basic,false);
 }
 
+// Keep the cap below the low shoulder even on a pitched, banked deck.
+function pier(api,B,s){
+  const {sample,frame}=api;
+  const beam=sample(s),depth=3+2*abs(beam.slope);
+  const point=x=>{const p=sample(s,x);return [p.x,p.y-depth,p.z]};
+  B.rod(point(-10.5),point(10.5),1.14,0x45566c,6);
+  for(const side of sidePair){
+    const p=point(side*7);
+    const h=p[1]+6;
+    if(h>.5)frame(s,side*7).box(B,0,-depth-h/2,0,2.6,h,3.2,0x85909d);
+  }
+}
+
+// Two cable fans stretch out along the straight approaches to the bend.
+function causeway(api){
+  const {draw,frame,sample,widthAt}=api;
+  for(let s=2348;s<2960;s+=48)draw(s,B=>pier(api,B,s));
+  for(const s of [2450,2850])draw(s,B=>{
+    const {at}=frame(s);
+    for(const side of sidePair){
+      const foot=at(side*12,-4),tip=at(side*9,56);
+      B.rod(foot,tip,1.32,cream,6,true,.86);
+      B.rod(at(side*11.35,9),at(side*9,56),.49,0x00a5be,5);
+      B.rod(tip,at(side*9,58),.52,signal,6);
+      for(const dir of sidePair)for(let i=1;i<=7;i++){
+        const t=s+dir*i*12,p=sample(t,side*(widthAt(t)+4.5));
+        B.rod(at(side*(10.1-i*.13),24+i*4),[p.x,p.y+.9,p.z],.105,cream,4);
+      }
+    }
+    B.rod(at(-10.5,30),at(10.5,30),1.2,0x007ca4,6);
+  });
+}
+
+// Snow sheds leave one side open to the valley, with the roof following
+// the changing grade above the braking zone.
+function gallery(api){
+  const {draw,sample}=api;
+  draw(2190,B=>{
+    function at(s,x,h){
+      const p=sample(s,x);
+      return [p.x,sample(s).y+h,p.z];
+    }
+    for(let s=2110;s<2270;s+=10){
+      const color=s%30===0?signal:cream;
+      B.quad(at(s,-17,11),at(s,17,11),at(s+10,17,11),at(s+10,-17,11),0x50595b);
+      B.quad(at(s,-17,11),at(s,-17,-4),at(s+10,-17,-4),at(s+10,-17,11),0x777e79);
+      for(const side of sidePair){
+        B.rod(at(s,side*16,-4),at(s,side*16,11),.8,color,4);
+        B.rod(at(s,side*16,6),at(s,side*10,11),.55,color,4);
+      }
+      B.rod(at(s,-17,11),at(s,17,11),.72,color,4);
+    }
+  });
+}
+
+function sandstone(api){
+  // Wind-cut stone spans frame the two landings. The footings sit
+  // outside the full width of the barriers on both sides.
+  for(const [s,h] of [[2100,24],[3588,17]])api.draw(s,B=>{
+    const {at}=api.frame(s);
+    for(const side of sidePair){
+      const point=(x,y,z=0)=>at(x*side,y,z);
+      const contour=[[29,-9,11],[26,4,10],[27,10,9],[22,h-1,8],[14,h+4,7],[0,h+5,6]];
+      const rings=contour.map(([x,y,r],i)=>Array.from({length:8},(_,k)=>{
+        const a=k*PI/4,b=Math.min(1,i/5)*PI/2;
+        return point(x+cos(a)*r*cos(b),y+cos(a)*r*sin(b),sin(a)*r*1.24);
+      }));
+      for(let i=1;i<rings.length;i++)for(let j=0;j<8;j++){
+        const k=(j+1)%8;
+        B.quad(rings[i-1][j],rings[i-1][k],rings[i][k],rings[i][j],
+          [0x9b452e,0xe08955,0xaa5338,0xdb7745,0xbc5e37][i-1]);
+      }
+    }
+  });
+}
+
 function interchange(api){
   const {layout,draw,frame,LAP,sample}=api;
   // Piers on either side of the lower carriageway leave the full road,
@@ -1879,11 +1955,7 @@ function interchange(api){
   const nodes=layout.crossings.flat();
   for(let s=180;s<LAP-195;s+=49){
     if(nodes.some(t=>abs(s-t)<48))continue;
-    draw(s,B=>{
-      const {box}=frame(s),h=sample(s).y+6;
-      for(const side of sidePair)box(B,side*7,-h/2-1.4,0,2.6,h-2,3.2,0x85909d);
-      box(B,0,-3,0,24,1.5,4,0x45566c);
-    });
+    draw(s,B=>pier(api,B,s));
   }
   for(const [over] of layout.crossings){
     draw(over,B=>{
@@ -1894,6 +1966,15 @@ function interchange(api){
           box(B,0,-3.6,0,7,2.6,5,layout.paint);
         }
         const at=(d,y)=>{const p=sample(over+d,side*15.6);return [p.x,p.y+y,p.z]};
+        if(over===3406||over===5212){
+          const crown=d=>11+15*(1-(d/45)**2);
+          for(let d=-45;d<45;d+=9){
+            B.rod(at(d,crown(d)),at(d+9,crown(d+9)),.86,signal,6);
+            B.rod(at(d,8.8),at(d,crown(d)),.22,cream,4);
+            if(side===1&&d%18===0)B.rod(at(d,crown(d)),frame(over+d,-15.6).at(0,crown(d)),.46,signal,5);
+          }
+          for(const d of [-45,45])B.rod(at(d,0),at(d,11),.93,signal,6);
+        }
         for(let i=-4;i<4;i++){
           const a=i*9,b=a+9;
           B.rod(at(a,0),at(b,0),.55,signal,5);
@@ -1945,7 +2026,12 @@ function scenery(api){
       if(clearance(x,z,76))harbor(land,x,z,24+rand()*33,i%2?signal:gold);
     }
   }
-  if(mountain)for(const [a,b] of layout.tunnels)tunnel(api,a,b);
+  if(mountain){
+    for(const [a,b] of layout.tunnels)tunnel(api,a,b);
+    gallery(api);
+  }
+  if(rock)sandstone(api);
+  if(lake)causeway(api);
   if(lake){
     for(let i=0;i<48;i++){
       const x=75+rand()*975,z=-570+rand()*903;
@@ -1967,6 +2053,7 @@ function scenery(api){
         box(B,-1,6.8,0,2.3,.26,.61,cream);
         continue;
       }
+      if(lake&&s>=2310&&s<=2970||mountain&&s>=2100&&s<=2280)continue;
       if(mountain&&layout.tunnels.some(([a,b])=>s>a-6&&s<b+6))continue;
       for(const side of sidePair){
         if(lake&&side>0)continue;
@@ -3230,30 +3317,32 @@ const module_layouts=(()=>{
 // Survey control points [east, north, minimum radius] in metres. The
 // timing straight is on x=0, pointing north. All pit aprons stay level.
 const layouts=[
-  {id:'verde',name:'Valleverde',theme:'Alpine valley',color:'#f75846',paint:0xc9282c},
-  {id:'azul',name:'Lago Azul',theme:'Lakefront sweepers',color:'#31d8e2',paint:0x007ca4,
-    gates:[720,1625,2460,2935,3700],
-    profile:L=>[[0,0,0],[225,0,0],[520,6,0],[850,1,0],[1120,2,.02],[1530,27,0],[1950,4,-.045],[2100,1,0],[2550,2,0],[2790,12,0],[3160,4,0],[3550,22,0],[L-275,0,0],[L,0,0]],
+  {id:'verde',name:'Valleverde',theme:'Banked hairpin',banks:[[4,9],[10,19],[11,9]],color:'#f75846',paint:0xc9282c},
+  {id:'azul',name:'Lago Azul',theme:'Lake causeway',banks:[[1,10],[2,18],[3,15],[4,21],[8,13]],
+    causeway:[2320,2960],color:'#31d8e2',paint:0x007ca4,
+    gates:[720,1625,2250,3020,3700],
+    profile:L=>[[0,0,0],[225,0,0],[520,6,0],[850,1,0],[1120,11,.02],[1490,45,0],[1680,12,-.17],[1900,4,0],[2200,2,0],[2320,3,0],[2540,9,.074],[2700,26,0],[2930,2,0],[3160,4,0],[3550,22,0],[L-275,0,0],[L,0,0]],
     vertices:[[0,490,119],[360,730,128],[595,590,104],[862,735,147],[1190,430,88],
       [1030,257,75],[1145,68,105],[1010,-354,171],[645,-535,85],[499,-357,60],[263,-524,84],[0,-391,96]]},
-  {id:'kuro',name:'Kuro Pass',theme:'Mountain tunnels',color:'#a2dc84',paint:0x15755b,
-    gates:[520,1350,2050,2770,3635,4040],
-    tunnels:[[765,1010],[1560,1970],[3500,3710]],
-    profile:L=>[[0,0,0],[225,0,0],[480,11,.05],[785,42,.12],[1180,61,0],[1440,55,0],[1990,80,.05],[2280,111,0],[2560,75,-.20],[2910,18,0],[3240,29,.12],[3500,49,0],[3825,21,-.08],[4080,6,-.04],[L-256,0,0],[L,0,0]],
+  {id:'kuro',name:'Kuro Pass',theme:'Tunnel switchbacks',recordId:'kuro-16',banks:[[8,12],[9,11],[10,9],[11,13]],color:'#a2dc84',paint:0x15755b,
+    gates:[520,1350,2050,2880,3600,3980,4340],
+    tunnels:[[765,1010],[1560,1970],[3740,3980]],
+    profile:L=>[[0,0,0],[225,0,0],[480,11,.05],[785,42,.12],[1180,61,0],[1440,55,0],[1770,98,.22],[2020,158,.15],[2230,178,0],[2360,151,-.32],[2490,116,-.16],[2640,91,-.25],[2830,32,-.23],[2940,17,0],[3220,57,.18],[3460,84,0],[3720,53,-.20],[3980,15,-.11],[4320,0,0],[L-256,0,0],[L,0,0]],
     vertices:[[0,420,69],[255,493,66],[317,232,57],[539,182,66],[724,618,70],
-      [1074,530,122],[1105,285,63],[844,166,93],[1050,-68,54],[796,-400,107],
+      [1074,530,122],[1105,285,63],[812,167,63],[1018,31,47],[804,-74,46],[983,-322,48],[772,-418,65],
       [644,-141,57],[423,-117,66],[304,-550,80],[0,-423,93]]},
-  {id:'spire',name:'Redspire',theme:'Cliffside plunge',color:'#ff9942',paint:0xe14c10,
+  {id:'spire',name:'Redspire',theme:'Twin cliff drops',banks:[[2,9],[6,13],[7,12],[11,14]],color:'#ff9942',paint:0xe14c10,
     gates:[570,1180,1790,2380,2970,3570,4150],
     crest:{start:1900,end:1945,radius:145},
-    profile:L=>[[0,0,0],[232,0,0],[520,14,.10],[670,56,.38],[915,150,.30],[1100,185,.12],[1420,222,0],[1660,206,0],[1820,205,-.02],[1900,197,-.18],[1945,181.925,-.49],[2170,71.675,-.49],[2360,12,0],[2700,25,.13],[3140,119,0],[3430,92,-.19],[3700,37,-.05],[3940,46,0],[4330,1,-.02],[L-245,0,0],[L,0,0]],
+    secondCrest:{start:3470,end:3506,radius:150},
+    profile:L=>[[0,0,0],[232,0,0],[520,14,.10],[670,56,.38],[915,150,.30],[1100,185,.12],[1420,265,0],[1660,226,-.16],[1820,205,-.02],[1900,197,-.18],[1945,181.925,-.49],[2170,71.675,-.49],[2360,12,0],[2700,25,.13],[3100,143,.17],[3310,164,0],[3470,151,-.10],[3506,143.08,-.34],[3690,80.52,-.34],[3820,49,-.09],[3940,46,0],[4330,1,-.02],[L-245,0,0],[L,0,0]],
     vertices:[[0,416,81],[302,599,95],[514,401,64],[754,610,82],[1071,548,82],
       [1071,-364,68],[826,-485,64],[745,-86,55],[548,-127,55],[436,-496,72],[202,-620,61],[0,-412,75]]},
-  {id:'port',name:'Port Eight',theme:'Harbor interchange',color:'#b69bff',paint:0x6641a8,
+  {id:'port',name:'Port Eight',theme:'Skyline flyovers',banks:[[3,14],[4,12],[9,14],[11,9],[12,22]],color:'#b69bff',paint:0x6641a8,
     gates:[520,900,1450,2070,2630,3100,3720,4480,4920,5770,6100],
     // Each pair is [overpass, underpass] on the continuous racing line.
     crossings:[[1138,5540],[5212,1306],[1620,4310],[3406,1940]],
-    profile:L=>[[0,0,0],[240,0,0],[580,8,0],[840,3,0],[1138,32,0],[1306,30,0],[1620,34,0],[1940,12,0],[2280,7,0],[2660,24,0],[2900,15,0],[3406,44,0],[3800,11,0],[4010,16,0],[4310,5,0],[4690,31,0],[4900,23,0],[5212,60,0],[5540,5,0],[5940,29,0],[L-300,0,0],[L,0,0]],
+    profile:L=>[[0,0,0],[240,0,0],[580,8,0],[840,3,0],[1138,46,0],[1306,26,0],[1620,73,0],[1940,12,0],[2280,7,0],[2660,24,0],[2900,15,0],[3140,38,.25],[3406,111,0],[3800,11,0],[4010,16,0],[4310,5,0],[4690,31,0],[4900,23,0],[5212,91,0],[5310,80,-.23],[5450,28,-.29],[5540,10,0],[5940,29,0],[L-300,0,0],[L,0,0]],
     vertices:[[0,415,92],[242,515,76],[392,25,93],[1500,25,115],[1630,-270,102],
       [1475,-509,88],[1280,-385,80],[1170,360,81],[974,424,62],[833,-321,64],
       [668,-384,59],[522,338,65],[263,-412,65],[0,-414,83]]}
@@ -3360,11 +3449,27 @@ for(let i=1;i<hills.length;i++){
   a.push((3*grade-2*a[2]-b[2])/length,(a[2]+b[2]-2*grade)/(length*length));
 }
 function wrap(s){return s-LAP*floor(s/LAP)}
+// Roll in before turn-in and unwind as the next straight opens up.
+// Index by metre like the path so even a full grid only samples one bank.
+const bankLookup=new Array(lookup.length);
+for(const [number,degrees] of layout.banks){
+  const {start,end,angle}=turns[number-1];
+  const a=max(start-76,number>1?(turns[number-2].end+start)/2:230);
+  const b=min(end+76,(end+turns[number].start)/2);
+  const bank={a,b,ramp:min(108,(start+end)/2-a,b-(start+end)/2),slope:-Math.sign(angle)*Math.tan(degrees*PI/180)};
+  for(let j=floor(a);j<b;j++)bankLookup[j]=bank;
+}
+function crossfall(x){return min(16,max(-16,x))}
 function widthAt(s){
   const t=wrap(s);
   if(!original&&min(t,LAP-t)>230){
     const f=ease((min(t,LAP-t)-230)/100);
-    return 8.7+.62*sin(t*TAU*3/LAP)+1.3*(1-ease((min(t,LAP-t)-120)/190))+f*(.54+.7*sin(7*t*TAU/LAP));
+    const normal=8.7+.62*sin(t*TAU*3/LAP)+1.3*(1-ease((min(t,LAP-t)-120)/190))+f*(.54+.7*sin(7*t*TAU/LAP));
+    if(layout.causeway){
+      const [a,b]=layout.causeway;
+      return normal+(6.6-normal)*ease(min(t-a,b-t)/110);
+    }
+    return normal;
   }
   return 8.7+.62*sin(t*TAU*3/LAP)+1.3*(1-ease((min(t,LAP-t)-120)/190));
 }
@@ -3376,9 +3481,16 @@ function sample(s,d=0){
   const h=a[3]+(b[3]-a[3])*f;
   let i=1;
   while(i<hills.length-1 && t>hills[i][0])i++;
-  const lo=hills[i-1],u=t-lo[0];
+  const lo=hills[i-1],u=t-lo[0],bank=bankLookup[floor(t)];
+  let camber=0,rate=0;
+  if(bank){
+    const l=t-bank.a,r=bank.b-t,q=clamp(min(l,r)/bank.ramp);
+    camber=bank.slope*q*q*(3-2*q);
+    rate=bank.slope*6*q*(1-q)*(l<r?1:-1)/bank.ramp;
+  }
   return {x:a[1]+(b[1]-a[1])*f+d*cos(h),z:a[2]+(b[2]-a[2])*f+d*sin(h),
-    y:lo[1]+u*(lo[2]+u*(lo[3]+u*lo[4])),slope:lo[2]+u*(2*lo[3]+3*u*lo[4]),heading:h+lap*winding,
+    y:lo[1]+u*(lo[2]+u*(lo[3]+u*lo[4]))+crossfall(d)*camber,
+    camber,slope:lo[2]+u*(2*lo[3]+3*u*lo[4])+crossfall(d)*rate,heading:h+lap*winding,
     curvature:a[4]+(b[4]-a[4])*f};
 }
 
@@ -3461,19 +3573,25 @@ function ribbons(add){
   const surface=new T.MeshLambertMaterial({map:asphalt(),asphalt:true});
   for(let j=0;j<count;j++){
     const start=j*steps*ds,B=batch(),pos=[],uv=[],index=[];
+    // Use extra strips only where the surface twists. A single wide
+    // triangle here would cut across the tyres at the transition.
+    const strips=bankLookup.some((bank,m)=>bank&&m>=start-1&&m<=start+steps*ds+1)?6:1;
     let prev=null;
     for(let i=0;i<=steps;i++){
       const s=start+i*ds,p=sample(s),w=widthAt(s);
       const rubber=clamp(abs(p.curvature)*75)*Math.sign(p.curvature)*w*.47;
       const a=sin(p.heading),c=cos(p.heading);
-      const at=(x,y=0)=>[p.x+c*x,p.y+y,p.z+a*x];
-      for(const side of [-1,1]){
-        pos.push(...at((w-.20)*side));
-        uv.push(.5+((w-.20)*side-rubber)/25.6,s/38.4);
+      const at=(x,y=0)=>[p.x+c*x,p.y+y+p.camber*crossfall(x),p.z+a*x];
+      for(let lane=0;lane<=strips;lane++){
+        const x=(w-.20)*(2*lane/strips-1);
+        pos.push(...at(x));
+        uv.push(.5+(x-rubber)/25.6,s/38.4);
+        if(i&&lane){
+          const k=i*(strips+1)+lane-1,old=k-strips-1;
+          index.push(old,old+1,k,old+1,k+1,k);
+        }
       }
       if(i){
-        const k=2*i;
-        index.push(k-2,k-1,k,k-1,k+1,k);
         const grid=s<176||s>LAP-165;
         const hills=s>710&&s<1530;
         const lake=s>=1690&&s<=2100;
@@ -3528,7 +3646,7 @@ function ribbons(add){
             if(i%2===0)B.quad(edge(4.33,.91),edge(4.48,.91),edge(4.48,3.08),edge(4.33,3.08),steel);
             band(4.44,2.13,4.44,2.17,steel);
           }
-          if(layout.crossings&&!grid){
+          if((layout.crossings&&!grid)||(layout.causeway&&s>=layout.causeway[0]&&s<layout.causeway[1])){
             // A thin closed bridge instead of a solid fill through the
             // roadway below. The longitudinal barrier never opens.
             band(4.65,1.05,4.65,-1.9,layout.paint);
@@ -4048,6 +4166,17 @@ function buildTrack(scene,gridSize=20,pitLaps=2){
       draw(s,B=>grandstand(B,s,side,64,rand,shade));
     }
   }
+  // The outside of the stadium bowl carries a continuous red and white
+  // ribbon of flags. Keep the inside open so the exit remains visible.
+  draw(2510,B=>{
+    for(let s=2450;s<=2570;s+=8){
+      const {at}=frame(s,widthAt(s)+5.1);
+      B.rod(at(0,0),at(0,7.7),.077,steel,5);
+      const col=(s-2450)%16?red:snow;
+      B.quad(at(0,7.7),at(0,5.2),at(.26,5.52,-1.9),at(.26,7.85,-1.9),col);
+      B.tri(at(.26,5.52,-1.9),at(.26,7.85,-1.9),at(-.16,6.5,-3.8),col);
+    }
+  });
   // Step the terraces up the hillside without burying the front row.
   for(const s of [2311,2333,2355,2377])
     draw(s,B=>grandstand(B,s,1,21,rand,red));
@@ -12179,6 +12308,11 @@ function createRace(seed=1,mode,laps=3,pits=true,track=circuits[0]){
 function raceFactory(track){
 const {LAP,sample,widthAt,gridSlot,crest}=track;
 const original=track===circuits[0];
+const second=track.secondCrest;
+function nextLip(s){return second&&s>=crest.end?second:crest}
+// A tilted road supplies part of the cornering load. The driver still
+// steers the car and the benefit fades as the banking unwinds.
+function support(camber,k){return 1+min(.18,max(0,-camber*sign(k))*.46)}
 const delta=(s)=>s-LAP*round(s/LAP);
 const wrap=s=>s-LAP*floor(s/LAP);
 const grip=v=>min(78,32+.0045*v*v);
@@ -12186,7 +12320,7 @@ const brakes=v=>min(55,31+.0024*v*v);
 
 function grid(i){
   const {s,d}=gridSlot(i),p=sample(s,d);
-  return {id:i,s,d,y:p.y,speed:0,lateral:0,yaw:0,pitch:Math.atan(p.slope),roll:0,
+  return {id:i,s,d,y:p.y,speed:0,lateral:0,yaw:0,pitch:Math.atan(p.slope),roll:Math.atan(p.camber),
     steer:0,ay:0,slip:0,wall:0,air:false,land:0,throttle:0,brake:0,boost:0,
     inPit:false,pitLane:false,service:0,stops:0,lastStop:0,pitted:false,failed:false,
     draft:0,off:0,travel:0,vy:0,kerb:0,wake:0,impact:0,dirt:0,
@@ -12256,7 +12390,7 @@ function fly(c,dt){
   c.y+=(c.vy-.5*sink)*dt;
   c.vy-=sink;
   c.lateral*=drag;
-  const next=sample(c.s);
+  const next=sample(c.s,c.d);
   c.speed=hypot(vx*drag,c.vy);
   c.pitch=approach(c.pitch,atan2(c.vy,vx),19,dt);
   c.ay*=exp(-25*dt);
@@ -12286,9 +12420,10 @@ function drive(c,steer,gas,brake,dt){
   c.draft=approach(c.draft,c.wake,8,dt);
   const flat=1/sqrt(1+road.slope*road.slope);
   const here=wrap(c.s);
-  if(!c.air&&here>=crest.start&&here<crest.end&&c.lastJump!==floor(c.s/LAP)&&
-     (c.speed*flat)**2>crest.radius*downforce(v)){
-    c.lastJump=floor(c.s/LAP);
+  const lip=nextLip(here),jump=2*floor(c.s/LAP)+(lip===second?1:0);
+  if(!c.air&&here>=lip.start&&here<lip.end&&c.lastJump!==jump&&
+     (c.speed*flat)**2>lip.radius*downforce(v)){
+    c.lastJump=jump;
     c.air=true;c.y=road.y;c.vy=c.speed*flat*road.slope;
   }
   if(c.air)return fly(c,dt);
@@ -12300,11 +12435,12 @@ function drive(c,steer,gas,brake,dt){
   // runoff. Fade the launch grip out before returning to racing speed.
   const traction=max((1-.78*off)*(1-.65*c.dirt),.46*unit(1-v/14));
   const force=c.throttle*min(27,2000/max(v,1))*traction*(c.power||1)-brake*brakes(v);
-  const aero=grip(v)*(c.tire||1)*(1+.18*(c.push||0))*(1-.32*off);
+  const assisted=grip(v)*support(road.camber,road.curvature);
+  const aero=assisted*(c.tire||1)*(1+.18*(c.push||0))*(1-.32*off);
   const limit=sqrt(max(.32*aero*aero,aero*aero-.71*force*force));
   const reversing=c.steer*steer<0;
   c.steer=approach(c.steer,steer,reversing||!steer?35:21,dt);
-  const desired=c.steer*min(.15*vv,grip(v)*1.05*(1+.18*(c.push||0)));
+  const desired=c.steer*min(.15*vv,assisted*1.05*(1+.18*(c.push||0)));
   const lateral=clamp(desired,-limit,limit);
   c.ay=approach(c.ay,lateral,32,dt);
   const scrub=abs(desired-lateral);
@@ -12342,9 +12478,10 @@ function drive(c,steer,gas,brake,dt){
   const heading=c.missed?incoming:atan2(c.lateral,max(c.speed,3));
   c.yaw=approach(c.yaw,heading+c.ay*.0008,21,dt);
   c.kerb=curb*sin(c.s*3.35)*min(1,v*.06);
-  c.y=next.y+.019*abs(c.kerb);
-  c.pitch=approach(c.pitch,Math.atan(next.slope)+clamp(.0011*ax,-.041,.024),16,dt);
-  c.roll=approach(c.roll,.00091*c.ay+.024*c.kerb,18,dt);
+  const surface=next.camber?sample(c.s,c.d):next;
+  c.y=surface.y+.019*abs(c.kerb);
+  c.pitch=approach(c.pitch,Math.atan(surface.slope+surface.camber*sin(c.yaw))+clamp(.0011*ax,-.041,.024),16,dt);
+  c.roll=approach(c.roll,Math.atan(surface.camber)+.00091*c.ay+.024*c.kerb,18,dt);
   c.travel=approach(c.travel,clamp(-vv*.000003+ax*.0005,-.04,.014),22,dt);
 }
 
@@ -12372,10 +12509,10 @@ function confine(c,choosing=false){
 // Running two passes handles braking zones that straddle the finish line.
 const N=Math.ceil(LAP);
 const station=s=>floor(wrap(s)*N/LAP)%N;
-const curvature=new Float32Array(N),grade=new Float32Array(N);
+const curvature=new Float32Array(N),grade=new Float32Array(N),loading=new Float32Array(N);
 for(let i=0;i<N;i++){
   const p=sample(i*LAP/N);
-  curvature[i]=p.curvature;grade[i]=p.slope;
+  curvature[i]=p.curvature;grade[i]=p.slope;loading[i]=support(p.camber,p.curvature);
 }
 // The short left before the final right can be straightened by using
 // track width. Carry speed across it, brake for the long right and start
@@ -12388,7 +12525,8 @@ function plan(corner,braking){
     // Horizontal direction changes more slowly per metre of sloping road.
     const j=i%N,k=abs(curvature[j])/sqrt(1+grade[j]*grade[j]);
     // k*v² = scale*(mechanical + aero*v²), limited by the wing stall load.
-    let ceiling=sqrt(min(78*corner/max(k,.0001),32*corner/max(k-.0045*corner,.0001)));
+    const gripScale=corner*loading[j];
+    let ceiling=sqrt(min(78*gripScale/max(k,.0001),32*gripScale/max(k-.0045*gripScale,.0001)));
     if(j>=flick&&j<sweeper)ceiling=max(ceiling,87.5*sqrt(corner));
     if(j>=sweeper&&j<exitStart)ceiling=max(ceiling,79.6*sqrt(corner));
     const decel=braking*(brakes(v)+.00115*v*v)*sqrt(1+grade[j]*grade[j])+9.81*grade[j];
@@ -12565,7 +12703,7 @@ function pilot(c,cars,random,dt,time,plans){
   const here=station(c.s),flat=1/sqrt(1+grade[here]*grade[here]);
   const k=curvature[station(c.s+v*flat*.078)];
   const forward=k*v*v*flat/(1-k*c.d);
-  const toCrest=crest.start-wrap(c.s);
+  const local=wrap(c.s),toCrest=nextLip(local).start-local;
   const lineUp=toCrest<0?0:unit(1-toCrest/max(1,v*.62));
   const contest=time<c.dive||time<c.defend;
   let lateral=clamp((contest?9:7.1)*(c.lane-c.d)*(1-lineUp)-(4.8+lineUp*6)*c.lateral,-24,24);
@@ -12575,7 +12713,7 @@ function pilot(c,cars,random,dt,time,plans){
     const outward=max(0,-c.lateral);
     lateral=max(lateral,clamp(4*outward-6,-6,20));
   }
-  const steer=clamp((forward+lateral)/(grip(v)*1.05*(1+.18*c.push)),-1,1);
+  const steer=clamp((forward+lateral)/(grip(v)*loading[here]*1.05*(1+.18*c.push)),-1,1);
   // Performance varies in stints. Catch-up changes corner confidence
   // and braking points rather than assigning positions or moving cars.
   // Compare net pace during alternate strategies. Otherwise the catch-up
@@ -12609,6 +12747,11 @@ function pilot(c,cars,random,dt,time,plans){
       aim=min(aim,79.8-.48*max(0,c.d)-min(10,drift*1.8));
     }
   }else aim*=1+bend*(c.tire-1)*.4;
+  // A trailing driver can commit to the high line under load. Ramp the
+  // allowance out before the camber ends, even when slipstreaming.
+  if(gap>0&&loading[index]>1&&!c.missed){
+    aim*=1+unit(gap/25)*(loading[index]-1)*.06;
+  }
   if(time<c.errorUntil)aim*=.94;
   else if(contest&&(index<sweeper||index>exitStart))aim*=1+.018*unit(1-aim/119)*2;
 
@@ -12748,7 +12891,7 @@ function retire(c,dt){
   const t=c.crashTime;
   // Crumple first, then scrub speed against the concrete. A damped
   // deflection lets the wing glance off and the chassis settle at rest.
-  const road=sample(c.s);
+  const road=sample(c.s,c.d);
   const v=c.speed;
   c.speed=max(0,v-(25+v*(1.85+3.5*exp(-t*13)))*dt);
   c.s+=(v+c.speed)*.5*dt/((1-road.curvature*c.d)*hypot(1,road.slope));
@@ -12760,10 +12903,10 @@ function retire(c,dt){
   const prev=c.d;
   c.d=c.outside*(wallEdge(c)-c.slideOffset);
   c.lateral=(c.d-prev)/dt;
-  const p=sample(c.s);
+  const p=sample(c.s,c.d);
   c.y=p.y;
-  c.pitch=approach(c.pitch,Math.atan(p.slope*cos(c.yaw))-.095*exp(-t*8),22,dt);
-  c.roll=approach(c.roll,-Math.atan(p.slope*sin(c.yaw)),12,dt)+c.rollVelocity*dt;
+  c.pitch=approach(c.pitch,Math.atan(p.slope*cos(c.yaw)+p.camber*sin(c.yaw))-.095*exp(-t*8),22,dt);
+  c.roll=approach(c.roll,Math.atan(p.camber*cos(c.yaw)-p.slope*sin(c.yaw)),12,dt)+c.rollVelocity*dt;
   c.travel=approach(c.travel,-.075*exp(-t*8),30,dt);
   c.ay=c.throttle=0;
   c.brake=1;c.slip=unit(c.speed/12);
@@ -12836,11 +12979,12 @@ return function session(seed,mode,laps,pits){
   // Build pressure over several seconds, then wind it down after the
   // pass. Pit service, airtime and contact always take precedence.
   function challenge(dt,time){
-    let first=null,second=null,leading=!player.failed&&!player.pitLane;
+    let first=null,second=null,serviced=null,leading=!player.failed&&!player.pitLane;
     for(const c of rivals){
       if(c.retired)continue;
       if(c.s>player.s)leading=false;
       if(c.pitLane||c.boxing||c.missed)continue;
+      if(player.stops&&c.stops===player.stops&&(!serviced||c.s>serviced.s))serviced=c;
       if(!first||c.s>first.s){second=first;first=c}
       else if(!second||c.s>second.s)second=c;
     }
@@ -12858,7 +13002,13 @@ return function session(seed,mode,laps,pits){
         }
         c.errorUntil=0;
         c.errorAt=max(c.errorAt,time+1.2);
-      }else if(!leading)c.passSide=0;
+      }else if(!leading){
+        c.passSide=0;
+        // The apparent leaders may still owe a stop. The fastest car on
+        // our strategy can chase out of the pits until it has a tow.
+        if(c===serviced&&!player.pitLane&&!player.failed&&first&&first.stops<player.stops)
+          target=.32*unit((gap-10)/30)*unit((160-gap)/70);
+      }
       c.push=c.boxing||c.pitLane?0:approach(c.push||0,target,target?6:3.5,dt);
       if(c.push<.001)c.push=0;
     }
@@ -12900,7 +13050,7 @@ return function session(seed,mode,laps,pits){
       else for(let j=i+1;j<cars.length;j++)touch(a,cars[j]);
       if(!a.retired&&(a.impact||a.separated)){
         confine(a);
-        if(!a.air)a.y=sample(a.s).y;
+        if(!a.air)a.y=sample(a.s,a.d).y;
       }
     }
     // A contact impulse can carry the car across the line after drive().
@@ -13676,7 +13826,7 @@ function raceEvent(index,mode='competitors',laps=3,pits=true,course='verde'){
   const base=original.lap&&(custom||laps!==3||noPit)?{
     ...original,circuit,laps,stops:pits?pitStops(laps):0,length:circuit.LAP*laps,lap:circuit.LAP,
     sample:circuit.sample,build:circuit.buildTrack,
-    key:'gp'+laps+(noPit?'-no-pit':'')+(custom?'-'+circuit.id:''),
+    key:'gp'+laps+(noPit?'-no-pit':'')+(custom?'-'+(circuit.recordId||circuit.id):''),
     create:(seed,field)=>formula.createRace(seed,field,laps,pits,circuit)
   }:original;
   if(mode!=='solo'&&(mode!=='grid99'||!base.lap))return base;
@@ -14619,7 +14769,7 @@ function chaseCamera(event,quick=false){
     // one short bump, not a full brake dive plus a snap zoom and roll.
     visualSpeed=gp||v>visualSpeed?v:damp(visualSpeed,v,hit>1?5:12);
     const pace=unit(visualSpeed/(gp?116:94));
-    const ahead=sample(car.s+13+v*.24,gp?0:car.d);
+    const ahead=sample(car.s+13+v*.24,car.d);
     const accel=dt>0?(v-speed)/dt:0;
     speed=v;
     power=damp(power,unit(accel/20)*motion,8);
@@ -14655,7 +14805,7 @@ function chaseCamera(event,quick=false){
     if(gp){
       // Anchor camera height to the surface behind the axle. A crest can
       // otherwise bury the eye, or pitch the road out of frame at the dip.
-      eye.y+=sample(car.s-back).y-p.y+back*tilt;
+      eye.y+=sample(car.s-back,car.d-slide).y-p.y+back*tilt;
       if(car.air)eye.y+=Math.max(0,car.y-surface)*.55;
     }else{
       eye.y+=2.36*reveal;
@@ -16410,7 +16560,8 @@ async function request(action,index,data,mode,distance,pits,circuit){
   const timer=setTimeout(()=>controller.abort(),8500);
   try{
     const suffix=distance>=3&&!pits?'-'+distance+'-no-pit':distance&&distance!==3?'-'+distance:'';
-    const key=keys[index].replace('grand-prix','grand-prix'+(circuit&&circuit!=='verde'?'-'+circuit:'')+suffix);
+    const record=layouts.find(c=>c.id===circuit)?.recordId||circuit;
+    const key=keys[index].replace('grand-prix','grand-prix'+(record&&record!=='verde'?'-'+record:'')+suffix);
     const url=root+'/api/'+action+'?course='+key+'&mode='+mode;
     const response=await fetch(url,{signal:controller.signal,credentials:'omit',cache:'no-store',
       ...(data?{method:'POST',body:JSON.stringify(data)}:{})});
