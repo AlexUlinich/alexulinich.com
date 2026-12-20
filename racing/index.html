@@ -1966,7 +1966,7 @@ function interchange(api){
           box(B,0,-3.6,0,7,2.6,5,layout.paint);
         }
         const at=(d,y)=>{const p=sample(over+d,side*15.6);return [p.x,p.y+y,p.z]};
-        if(over===3406||over===5212){
+        if(sample(over).y>85){
           const crown=d=>11+15*(1-(d/45)**2);
           for(let d=-45;d<45;d+=9){
             B.rod(at(d,crown(d)),at(d+9,crown(d+9)),.86,signal,6);
@@ -3322,30 +3322,34 @@ const layouts=[
     causeway:[2320,2960],color:'#31d8e2',paint:0x007ca4,
     gates:[720,1625,2250,3020,3700],
     profile:L=>[[0,0,0],[225,0,0],[520,6,0],[850,1,0],[1120,11,.02],[1490,45,0],[1680,12,-.17],[1900,4,0],[2200,2,0],[2320,3,0],[2540,9,.074],[2700,26,0],[2930,2,0],[3160,4,0],[3550,22,0],[L-275,0,0],[L,0,0]],
-    vertices:[[0,490,119],[360,730,128],[595,590,104],[862,735,147],[1190,430,88],
-      [1030,257,75],[1145,68,105],[1010,-354,171],[645,-535,85],[499,-357,60],[263,-524,84],[0,-391,96]]},
+    vertices:[[0,508.006,365],[360,757.702,210],[595,590,108],[878.621,762.702,247],
+      [1190,430,88],[1030,257,75],[1145,68,105],[1033.547,-370.621,483],
+      [645,-535,85],[499,-357,60],[263,-524,84],[0,-391,96]]},
   {id:'kuro',name:'Kuro Pass',theme:'Tunnel switchbacks',recordId:'kuro-16',banks:[[8,12],[9,11],[10,9],[11,13]],color:'#a2dc84',paint:0x15755b,
     gates:[520,1350,2050,2880,3600,3980,4340],
     tunnels:[[765,1010],[1560,1970],[3740,3980]],
     profile:L=>[[0,0,0],[225,0,0],[480,11,.05],[785,42,.12],[1180,61,0],[1440,55,0],[1770,98,.22],[2020,158,.15],[2230,178,0],[2360,151,-.32],[2490,116,-.16],[2640,91,-.25],[2830,32,-.23],[2940,17,0],[3220,57,.18],[3460,84,0],[3720,53,-.20],[3980,15,-.11],[4320,0,0],[L-256,0,0],[L,0,0]],
-    vertices:[[0,420,69],[255,493,66],[317,232,57],[539,182,66],[724,618,70],
-      [1074,530,122],[1105,285,63],[812,167,63],[1018,31,47],[804,-74,46],[983,-322,48],[772,-418,65],
-      [644,-141,57],[423,-117,66],[304,-550,80],[0,-423,93]]},
+    vertices:[[0,420,69],[255,493,66],[317,232,57],[539,182,66],
+      [728.079,658.789,124],[1094.394,576.907,274],[1105,285,63],[812,167,63],
+      [1018,31,47],[804,-74,46],[983,-322,48],[772,-418,65],
+      [644,-141,57],[410.763,-125.158,198],[298.29,-590.789,136],[0,-423,93]]},
   {id:'spire',name:'Redspire',theme:'Twin cliff drops',banks:[[2,9],[6,13],[7,12],[11,14]],color:'#ff9942',paint:0xe14c10,
     gates:[570,1180,1790,2380,2970,3570,4150],
     crest:{start:1900,end:1945,radius:145},
     secondCrest:{start:3470,end:3506,radius:150},
     profile:L=>[[0,0,0],[232,0,0],[520,14,.10],[670,56,.38],[915,150,.30],[1100,185,.12],[1420,265,0],[1660,226,-.16],[1820,205,-.02],[1900,197,-.18],[1945,181.925,-.49],[2170,71.675,-.49],[2360,12,0],[2700,25,.13],[3100,143,.17],[3310,164,0],[3470,151,-.10],[3506,143.08,-.34],[3690,80.52,-.34],[3820,49,-.09],[3940,46,0],[4330,1,-.02],[L-245,0,0],[L,0,0]],
-    vertices:[[0,416,81],[302,599,95],[514,401,64],[754,610,82],[1071,548,82],
-      [1071,-364,68],[826,-485,64],[745,-86,55],[548,-127,55],[436,-496,72],[202,-620,61],[0,-412,75]]},
-  {id:'port',name:'Port Eight',theme:'Skyline flyovers',banks:[[3,14],[4,12],[9,14],[11,9],[12,22]],color:'#b69bff',paint:0x6641a8,
+    vertices:[[0,444.523,268],[302,599,95],[514,401,64],[759.705,638.523,356],
+      [1071,548,82],[1071,-392.523,204],[811.738,-499.262,78],[745,-86,55],
+      [548,-127,55],[436,-496,72],[202,-620,61],[0,-412,75]]},
+  {id:'port',name:'Port Eight',theme:'Skyline flyovers',banks:[[3,14],[4,12],[10,14],[12,9],[13,22]],color:'#b69bff',paint:0x6641a8,
     gates:[520,900,1450,2070,2630,3100,3720,4480,4920,5770,6100],
     // Each pair is [overpass, underpass] on the continuous racing line.
-    crossings:[[1138,5540],[5212,1306],[1620,4310],[3406,1940]],
-    profile:L=>[[0,0,0],[240,0,0],[580,8,0],[840,3,0],[1138,46,0],[1306,26,0],[1620,73,0],[1940,12,0],[2280,7,0],[2660,24,0],[2900,15,0],[3140,38,.25],[3406,111,0],[3800,11,0],[4010,16,0],[4310,5,0],[4690,31,0],[4900,23,0],[5212,91,0],[5310,80,-.23],[5450,28,-.29],[5540,10,0],[5940,29,0],[L-300,0,0],[L,0,0]],
-    vertices:[[0,415,92],[242,515,76],[392,25,93],[1500,25,115],[1630,-270,102],
-      [1475,-509,88],[1280,-385,80],[1170,360,81],[974,424,62],[833,-321,64],
-      [668,-384,59],[522,338,65],[263,-412,65],[0,-414,83]]}
+    crossings:[[1138,5540],[5212,1307],[1622,4310],[3421,1872]],
+    profile:L=>[[0,0,0],[240,0,0],[580,8,0],[840,3,0],[1138,46,0],[1307,26,0],[1622,73,0],[1872,12,0],[2280,7,0],[2660,24,0],[2900,15,0],[3140,38,.25],[3421,111,0],[3800,11,0],[4010,16,0],[4310,5,0],[4690,31,0],[4900,23,0],[5212,91,0],[5310,80,-.23],[5450,28,-.29],[5540,10,0],[5940,29,0],[L-300,0,0],[L,0,0]],
+    vertices:[[0,415,92],[242,515,76],[392,25,93],[1516.941,25,301],
+      [1646.941,-276.776,112],[1475,-509,88],[1274.918,-374.835,280],[1118,0,911],
+      [1170,360,81],[974,424,62],[834.694,-324.388,111],[668,-384,59],
+      [522,338,65],[263,-412,65],[0,-414,83]]}
 ];
 
 return {layouts};})();
@@ -3373,11 +3377,10 @@ const {layouts}=module_layouts;
 
 function circuit(layout){
 const original=layout.id==='verde';
-const vertices=layout.vertices||[
-  [0,401,51],[320,319,89],[457,468,106],[674,392,84],[541,136,53],
-  [921,60,81],[916,-213,61],[768,-358,100],[622,-352,63],
-  [496,-100,45],[362,-358,63],[201,-316,100],[0,-369,103]
-];
+const vertices=layout.vertices||[[0,401,51],[320,319,89],[457,468,106],[674,392,84],
+  [541,136,53],[921,60,81],[920.185,-217.185,330],[770.092,-364.8,81],
+  [622,-352,63],[496,-100,45],[362,-358,63],[201,-316,100],
+  [0,-369,103]];
 const turns=[];
 const path=[[0,0,0,0,0]];
 let distance=0,heading=0;
@@ -3392,7 +3395,8 @@ for(let i=0;i<vertices.length;i++){
   const angle=atan2(sin(deflection),cos(deflection));
   // Integrate a clothoid-like easement at each end. Symmetry gives
   // exact tangent intercepts, including at the last corner of the lap.
-  const arm=.18,length=r*abs(angle)/(1-arm),n=ceil(length*2),step=length/n;
+  // Broad bends keep a longer constant-radius middle for sustained steering.
+  const arm=r>=175?.09:.18,length=r*abs(angle)/(1-arm),n=ceil(length*2),step=length/n;
   function bearing(u){
     const t=min(u,1-u);
     const integral=t<arm?arm*(t/arm)**3*(1-.5*t/arm):t-.5*arm;
@@ -3575,7 +3579,11 @@ function ribbons(add){
     const start=j*steps*ds,B=batch(),pos=[],uv=[],index=[];
     // Use extra strips only where the surface twists. A single wide
     // triangle here would cut across the tyres at the transition.
-    const strips=bankLookup.some((bank,m)=>bank&&m>=start-1&&m<=start+steps*ds+1)?6:1;
+    let strips=1;
+    for(let m=0;m<=steps;m+=3){
+      const p=sample(start+m*ds);
+      if(p.camber||abs(p.curvature*p.slope)>.0005){strips=10;break}
+    }
     let prev=null;
     for(let i=0;i<=steps;i++){
       const s=start+i*ds,p=sample(s),w=widthAt(s);
@@ -3879,6 +3887,9 @@ function bridge(B,s,word,paint,lights,scene,basic){
 function brakingBoards(B,index){
   const {start,end,angle,r}=turns[index],side=-Math.sign(angle);
   const prev=index?turns[index-1].end:turns.at(-1).end-LAP;
+  // Long arcs are readable by their painted edge. Reserve braking
+  // distances and tight chevrons for corners that need a lift.
+  if(r>=200)return;
   // Give drivers a fixed reference for the left beyond the blind summit.
   if(index===9){
     const s=start-20;
@@ -7264,7 +7275,15 @@ function makeFormula(color,number,hero=false){
     for(const {pivot} of wheels)pivot.visible=!far;
   };
   detail(false);
-  function update(dt,{speed=0,steer=0,roll=0,pitchBias=0,brake=0,time=0,showcase=false}={}){
+  function update(dt,car={},track,road){
+    const {speed=0,steer=0,bodyPitch=0,bodyRoll=0,brake=0,time=0,showcase=false}=car;
+    body.rotation.set(bodyPitch,0,bodyRoll);
+    const grounded=track&&road&&!car.air;
+    // The root already carries the road tilt. Use only the departure
+    // from that tangent plane at each tyre to move its suspension.
+    const yaw=car.yaw||0,pitch=car.pitch||0,roll=car.roll||0;
+    const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const cr=Math.cos(roll),sr=Math.sin(roll);
     const pace=Math.min(1,Math.abs(speed)/105);
     body.position.y=-.014*pace*pace+.0014*pace*Math.sin(time*85);
     lamp.color.set(brake>.12?0xffa180:0xc8151a);
@@ -7272,7 +7291,19 @@ function makeFormula(color,number,hero=false){
       const pos=pivot.position;
       const angle=pos.z<0 ? (showcase?.14:-steer*(.40-.235*pace)) : 0;
       pivot.rotation.y=(s<0?Math.PI:0)+angle;
-      pos.y=r-pos.x*roll+pos.z*pitchBias;
+      pos.y=r;
+      if(grounded){
+        const right=pos.x*cr,front=-pos.z*cp-pos.x*sp*sr;
+        const along=front*cy-right*sy,across=front*sy+right*cy;
+        const d=car.d+across,ds=along/(1-road.curvature*d);
+        const patch=track.sample(car.s+ds,d-.5*road.curvature*along*ds);
+        const rise=pos.x*sr*cp-pos.z*sp;
+        let lift=patch.y-car.y-rise;
+        const edge=Math.abs(d)-track.widthAt(car.s+ds);
+        if(edge>0&&edge<1.18&&!car.pitLane)
+          lift+=edge<.72?.072:.072-(edge-.72)*.057/.46;
+        pos.y+=Math.max(-.09,Math.min(.09,lift*cp*cr));
+      }
       mesh.rotation.x=(mesh.rotation.x-s*speed*dt/r)%(2*Math.PI);
     }
   }
@@ -12318,13 +12349,23 @@ const wrap=s=>s-LAP*floor(s/LAP);
 const grip=v=>min(78,32+.0045*v*v);
 const brakes=v=>min(55,31+.0024*v*v);
 
+// Resolve the road normal in the car's heading. At offset d the same
+// station interval covers (1 - curvature*d) times the centre-line run.
+// For the renderer's Y-X-Z rotations, pitch changes the roll lever arm.
+function align(c,p){
+  const grade=p.slope/(1-p.curvature*c.d),a=cos(c.yaw),b=sin(c.yaw);
+  c.pitch=Math.atan(grade*a+p.camber*b);
+  c.roll=Math.atan((p.camber*a-grade*b)*cos(c.pitch));
+}
 function grid(i){
   const {s,d}=gridSlot(i),p=sample(s,d);
-  return {id:i,s,d,y:p.y,speed:0,lateral:0,yaw:0,pitch:Math.atan(p.slope),roll:Math.atan(p.camber),
+  const c={id:i,s,d,y:p.y,speed:0,lateral:0,yaw:0,pitch:0,roll:0,bodyPitch:0,bodyRoll:0,
     steer:0,ay:0,slip:0,wall:0,air:false,land:0,throttle:0,brake:0,boost:0,
     inPit:false,pitLane:false,service:0,stops:0,lastStop:0,pitted:false,failed:false,
     draft:0,off:0,travel:0,vy:0,kerb:0,wake:0,impact:0,dirt:0,
     retired:false,burning:false,lower:false,crashTime:0,lastJump:-1};
+  align(c,p);
+  return c;
 }
 
 // The same straight also holds the starting grid. Never credit a stationary
@@ -12395,6 +12436,7 @@ function fly(c,dt){
   c.pitch=approach(c.pitch,atan2(c.vy,vx),19,dt);
   c.ay*=exp(-25*dt);
   c.roll*=exp(-6*dt);
+  c.bodyRoll*=exp(-9*dt);c.bodyPitch*=exp(-9*dt);
   c.slip=0;c.kerb=0;
   c.travel=approach(c.travel,.035,18,dt);
   if(c.y<=next.y){
@@ -12402,7 +12444,7 @@ function fly(c,dt){
     c.land=max(0,vx*drag*sin(angle)-c.vy*cos(angle));
     c.speed=max(0,vx*drag*cos(angle)+c.vy*sin(angle));
     c.air=false;c.vy=0;c.y=next.y;
-    c.pitch=angle;
+    align(c,next);
     c.travel=-.025-min(.045,.007*c.land);
   }
   confine(c);
@@ -12480,8 +12522,11 @@ function drive(c,steer,gas,brake,dt){
   c.kerb=curb*sin(c.s*3.35)*min(1,v*.06);
   const surface=next.camber?sample(c.s,c.d):next;
   c.y=surface.y+.019*abs(c.kerb);
-  c.pitch=approach(c.pitch,Math.atan(surface.slope+surface.camber*sin(c.yaw))+clamp(.0011*ax,-.041,.024),16,dt);
-  c.roll=approach(c.roll,Math.atan(surface.camber)+.00091*c.ay+.024*c.kerb,18,dt);
+  align(c,surface);
+  // Springs filter the sprung mass only. Wheel contact follows the road
+  // immediately, including the transitions into and out of a bank.
+  c.bodyPitch=approach(c.bodyPitch,clamp(.00068*ax,-.024,.016),16,dt);
+  c.bodyRoll=approach(c.bodyRoll,.00048*c.ay+.014*c.kerb,18,dt);
   c.travel=approach(c.travel,clamp(-vv*.000003+ax*.0005,-.04,.014),22,dt);
 }
 
@@ -12905,8 +12950,9 @@ function retire(c,dt){
   c.lateral=(c.d-prev)/dt;
   const p=sample(c.s,c.d);
   c.y=p.y;
-  c.pitch=approach(c.pitch,Math.atan(p.slope*cos(c.yaw)+p.camber*sin(c.yaw))-.095*exp(-t*8),22,dt);
-  c.roll=approach(c.roll,Math.atan(p.camber*cos(c.yaw)-p.slope*sin(c.yaw)),12,dt)+c.rollVelocity*dt;
+  align(c,p);
+  c.bodyPitch=approach(c.bodyPitch,-.065*exp(-t*8),22,dt);
+  c.bodyRoll=approach(c.bodyRoll,0,12,dt)+c.rollVelocity*dt;
   c.travel=approach(c.travel,-.075*exp(-t*8),30,dt);
   c.ay=c.throttle=0;
   c.brake=1;c.slip=unit(c.speed/12);
@@ -13050,7 +13096,7 @@ return function session(seed,mode,laps,pits){
       else for(let j=i+1;j<cars.length;j++)touch(a,cars[j]);
       if(!a.retired&&(a.impact||a.separated)){
         confine(a);
-        if(!a.air)a.y=sample(a.s,a.d).y;
+        if(!a.air){const p=sample(a.s,a.d);a.y=p.y;align(a,p)}
       }
     }
     // A contact impulse can carry the car across the line after drive().
@@ -14398,6 +14444,7 @@ function poses(cars){
     for(let i=0;i<cars.length;i++){
       const c=cars[i],p=prior[i];
       p.s=c.s;p.d=c.d;p.y=c.y;p.yaw=c.yaw;p.roll=c.roll;p.pitch=c.pitch;
+      if(c.bodyRoll!==undefined){p.bodyRoll=c.bodyRoll;p.bodyPitch=c.bodyPitch}
       p.speed=c.speed;p.lateral=c.lateral;p.ay=c.ay||0;p.steer=c.steer||0;p.travel=c.travel||0;
     }
   }
@@ -14409,6 +14456,10 @@ function poses(cars){
       const a=Math.abs(c.s-p.s)>8?1:f;
       o.s=p.s+(c.s-p.s)*a;o.d=p.d+(c.d-p.d)*a;o.y=p.y+(c.y-p.y)*a;
       o.yaw=p.yaw+(c.yaw-p.yaw)*a;o.roll=p.roll+(c.roll-p.roll)*a;
+      if(c.bodyRoll!==undefined){
+        o.bodyRoll=p.bodyRoll+(c.bodyRoll-p.bodyRoll)*a;
+        o.bodyPitch=p.bodyPitch+(c.bodyPitch-p.bodyPitch)*a;
+      }
       o.pitch=p.pitch+(c.pitch-p.pitch)*a;o.speed=p.speed+(c.speed-p.speed)*a;
       o.lateral=p.lateral+(c.lateral-p.lateral)*a;o.ay=p.ay+((c.ay||0)-p.ay)*a;
       o.steer=p.steer+((c.steer||0)-p.steer)*a;o.travel=p.travel+((c.travel||0)-p.travel)*a;
@@ -17322,7 +17373,7 @@ function draw(dt,input={}){
     m.far=!!distant;
     if(m.detail)m.detail(!!distant);
     c.time=t;c.showcase=false;c.pitchBias=c.pitch-Math.atan(p.slope)*Math.cos(c.yaw);
-    if(!distant)m.update(dt,c);
+    if(!distant)m.update(dt,c,event.circuit,p);
     else m.signals?.(c);
     if(!i)renderer.grade=c.air?Math.tan(c.pitch):p.slope;
     distance[i]=Math.abs(gap);
