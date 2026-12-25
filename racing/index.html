@@ -451,8 +451,10 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
 #rift,.courseGroup[data-track="3"]{--accent:#57efe5}
 #standings:not([data-category=solo]) .courseGroup[data-track="3"]{display:none}
 #standings[data-category=solo] #boardList{grid-template-columns:repeat(5,minmax(min(226px,84vw),1fr))}
-#vector{position:absolute;transform:translate(-50%,-50%);width:clamp(24px,3.1vw,53px);color:#fff;filter:drop-shadow(0 1px 2px #011e2f) drop-shadow(0 0 1px #002236)}
+#vector{position:absolute;transform:translate(-50%,-50%);width:clamp(32px,3.65vw,62px);color:#fff;filter:drop-shadow(0 1px 2px #011e2f) drop-shadow(0 0 1px #002236)}
 #vector svg{display:block}
+#bankReadout{color:#fff1c1;font-variant-numeric:tabular-nums}
+#bankReadout:empty{display:none}
 #flightInfo,#flightHint{display:none}
 [data-event="3"] #sector{display:block;letter-spacing:.1em;margin-top:.34em;font-size:clamp(12px,1.16vw,25px);white-space:pre;font-style:italic}
 [data-event="3"] #passed{background:#57efe5}
@@ -461,7 +463,7 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
 [data-event="3"] #flightHint:not(:empty){display:block;position:absolute;bottom:7%;left:50%;transform:translateX(-50%) skewX(-8deg);background:#0c1b2cda;border-left:4px solid #57efe5;padding:.51em 1em;white-space:pre;font-size:clamp(13px,1.25vw,24px);letter-spacing:.065em}
 [data-event="3"] #status:not(:empty){top:20%;background:#57efe5}
 @media(pointer:coarse),(max-width:700px){
- [data-event="3"] #flightHint:not(:empty){bottom:23%;font-size:min(3vw,14px)}
+ [data-event="3"] #flightHint:not(:empty){bottom:23%;font-size:min(3vw,14px);white-space:normal;width:max-content;max-width:86vw;text-align:center}
  [data-event="3"] #flightInfo{top:17%;font-size:10px}
  [data-event="3"] #flightStats{white-space:normal;max-width:75px}
  [data-event="3"] #status:not(:empty){top:29%;font-size:12px}
@@ -521,8 +523,8 @@ h2{font-style:italic;font-size:clamp(60px,9vw,190px);margin:.12em 0;line-height:
  <i id="nearLeft" class="near"></i><i id="nearRight" class="near"></i>
  <div class="progress"><div id="racebar"><div id="passed"></div><div id="marks"></div></div><div class="timer" id="timer">00:00.00</div><div id="sector"></div></div>
  <div id="speedo"><div id="nitro"><span id="nlabel"></span><div><i id="fill"></i></div></div><div id="handling"></div><canvas width="490" height="366" id="gauge"></canvas><div class="digits"><strong id="speed">0</strong><div class="small">km/h</div></div></div>
- <div id="vector" hidden aria-hidden="true"><svg viewBox="0 0 42 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="21" cy="14" r="6"/><path d="M21 2v6M2 14h13m12 0h13"/></svg></div>
- <div id="flightInfo"><strong id="flightStage"></strong><span id="flightStats"></span></div><div id="flightHint"></div>
+ <div id="vector" hidden aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.25"><circle cx="24" cy="24" r="6"/><path d="M2 24h16m12 0h16M24 30v5"/><path d="M17 14l7-10 7 10-7-3z" fill="#ffbd32" stroke="none"/></svg></div>
+ <div id="flightInfo"><strong id="flightStage"></strong><span id="flightStats"></span><span id="bankReadout"></span></div><div id="flightHint"></div>
  <div id="status"></div>
  <button id="boostCall" hidden aria-live="polite"><b id="boostKey">Space</b> to boost<svg viewBox="0 0 29 20" aria-hidden="true"><path d="M1 2l7 8-7 8M10 2l7 8-7 8M19 2l7 8-7 8"/></svg></button>
  <canvas id="map" width="400" height="330" aria-label="Circuit positions"></canvas>
@@ -853,7 +855,7 @@ const runway=7390;
 const mouth=7930;
 const finishLine=8700;
 const peak=1450;
-const {abs,min,max,sin,cos,atan2,hypot,exp,sqrt}=Math;
+const {abs,min,max,sin,cos,atan2,hypot,exp,PI}=Math;
 const clip=(v,a,b)=>min(b,max(a,v));
 const smooth=t=>(t=clip(t,0,1),t*t*(3-2*t));
 const lag=(v,to,rate,dt)=>v+(to-v)*-Math.expm1(-rate*dt);
@@ -901,7 +903,7 @@ function sample(s,d=0){
 function createRift(){
   const c={s:0,d:0,y:peak,speed:0,lateral:0,vy:0,yaw:0,roll:0,pitch:0,steer:0,ay:0,
     boost:0,brake:0,throttle:0,wall:0,land:0,travel:0,slip:0,off:0,air:false,
-    wing:0,glider:true,passed:0,clean:0,streak:0,chain:0,next:0,notice:'',flash:0,
+    wing:0,elevator:0,glider:true,passed:0,clean:0,streak:0,chain:0,next:0,notice:'',flash:0,
     recoveries:0,touchdown:false,deployed:false,armed:false,glide:0,altitude:0};
   const scores=[];
   function say(text,sec=.8){c.notice=text;c.flash=sec}
@@ -914,12 +916,16 @@ function createRift(){
     }
     // Re-fly the approach after a missed runway. The clock keeps running.
     const i=c.s>=7050?19:max(0,c.next-1);
-    const s=gates[i].s-260,a=line(s),b=line(s+50);
+    const b=gates[i],s=b.s-260,a=line(s);
+    // Rejoin on a straight vector through the next hoop. The player
+    // takes over both axes immediately, including on the final approach.
+    const yaw=atan2(b.x-a.x,260),pitch=atan2(b.y-a.y,hypot(260,b.x-a.x));
+    const v=124,horizontal=v*cos(pitch);
     scores.length=min(scores.length,i);
-    Object.assign(c,{s,d:a.x,y:a.y,speed:93,lateral:(b.x-a.x)*1.86,vy:-18.6,
-      yaw:0,roll:0,pitch:-.19,steer:0,air:true,wing:1,next:i,streak:0,
+    Object.assign(c,{s,d:a.x,y:a.y,speed:horizontal*cos(yaw),lateral:horizontal*sin(yaw),vy:v*sin(pitch),
+      yaw,roll:0,pitch:pitch+.04,steer:0,elevator:0,ay:0,air:true,wing:1,next:i,streak:0,
       clean:scores.filter(k=>k===2).length,passed:scores.filter(Boolean).length,
-      touchdown:false,armed:false,gliderSpeed:95,glide:1,recoveries:c.recoveries+1});
+      touchdown:false,armed:false,gliderSpeed:v,glide:1,recoveries:c.recoveries+1});
     say(reason+'  /  Retry',1.32);
     return 7;
   }
@@ -927,14 +933,16 @@ function createRift(){
     const steer=clip(input.steer||0,-1,1),gas=clip(input.throttle||0,0,1);
     const brake=input.handbrake?1:clip(input.brake||0,0,1);
     c.flash=max(0,c.flash-dt);c.land*=exp(-9*dt);c.wall*=exp(-12*dt);
-    c.steer=lag(c.steer,steer,c.air?7:13,dt);
+    c.steer=lag(c.steer,steer,c.air?16:13,dt);
     if(!c.air){
       const previousS=c.s;
       c.throttle=gas*(1-brake);c.brake=brake;
-      const acc=32*c.throttle-55*brake-.00185*c.speed**2-1.7;
+      // Extra engine torque for the cliff sprint. In flight the engine
+      // is cut and stays off until all four wheels touch the runway.
+      const acc=(c.touchdown?32:50)*c.throttle-61*brake-.00136*c.speed**2-1.7;
       c.speed=clip(c.speed+acc*dt,0,156);
       const prev=c.lateral;
-      c.lateral=lag(prev,c.steer*min(24,c.speed*.55),6,dt);
+      c.lateral=lag(prev,c.steer*min(c.touchdown?36:24,c.speed*.55),7,dt);
       c.ay=(c.lateral-prev)/dt;
       c.d+=c.lateral*dt;c.s+=c.speed*dt;
       c.pitch=lag(c.pitch,0,18,dt);c.roll=lag(c.roll,.0007*c.ay,10,dt);
@@ -944,6 +952,7 @@ function createRift(){
         if(c.speed<46)return restore('Low launch speed');
         c.air=true;c.armed=gas<.1;c.deployed=true;
         c.vy=0;c.gliderSpeed=hypot(c.speed,c.lateral);c.pitch=0;
+        c.yaw=atan2(c.lateral,c.speed);c.roll=0;c.steer=0;
         c.throttle=0;c.brake=0;
         return 0;
       }
@@ -962,36 +971,46 @@ function createRift(){
       return 0;
     }
 
-    // Releasing the launch throttle engages the elevator. Neutral trim
-    // is a 1:5 glide. Banking tightens the turn at the cost of induced drag.
+    // Ailerons set roll rate. Releasing the stick stops the roll, holding
+    // the bank. No turn, heading target or auto-level force comes from it.
     if(gas<.08)c.armed=true;
-    c.gliderSpeed=c.gliderSpeed??hypot(c.speed,c.lateral,c.vy);
+    const v=c.gliderSpeed??hypot(c.speed,c.lateral,c.vy);
+    const opening=c.wing;
     c.wing=min(1,c.wing+dt*1.45);
-    const v=c.gliderSpeed;
-    const stall=clip((69-v)/30,0,1);
-    const lift=input.handbrake?0:brake;
-    const dive=c.armed?gas:0;
-    const pitch=-.2-.27*dive+.31*lift-.58*stall;
-    const near=c.s>runway-60&&abs(c.d)<28&&c.y<12;
-    // The glide angle references the entire horizontal velocity. Dividing
-    // only by forward speed would compound the descent on every bank.
-    const slope=lag(c.vy/max(hypot(c.speed,c.lateral),8),near?max(-.125,pitch):pitch,near?7:4,dt);
-    const heading=lag(atan2(c.lateral,max(1,c.speed)),c.steer*.515,3.6,dt);
-    c.ay=lag(c.ay,c.steer*44,7,dt);
-    c.yaw=heading;c.pitch=(atan2(slope,1)+.045)*(near?smooth(c.y/10):1);
-    c.roll=lag(c.roll,-c.steer*(near?.1*smooth(c.y/9):.94),6,dt);
-    const factor=1/sqrt(1+slope*slope);
-    const drag=.000089*v*v+.32+.76*c.steer**2+.73*lift+(input.handbrake?10:0);
-    // Gravity is the only energy source in flight. Pitching down trades
-    // height for airspeed. The wings can't hold a climb at low speed.
-    const next=max(0,v+(-9.81*slope*factor-drag)*dt);
+    c.roll-=c.steer*(2*PI/3)*dt;
+    const bank=-sin(c.roll),upright=cos(c.roll);
+
+    // Pulling rotates the flight path toward the roof. Pushing rotates
+    // away from it. At knife edge the entire input changes heading.
+    // Stop elevator torque on release so pilots can tap out a precise line.
+    const command=input.handbrake?0:brake-(c.armed?gas:0);
+    const onset=c.elevator*command>0?c.elevator:0;
+    c.elevator=lag(onset,command,15,dt);
+    const authority=clip((v-32)/65,0,1);
+    const elevator=c.elevator*authority*smooth(c.wing);
+    const turn=.66*bank*elevator;
+    c.yaw+=turn*dt;
+    c.ay=lag(c.ay,turn*v,10,dt);
+
+    // First establish a descending path over the deployment animation.
+    // After deployment both angles persist, unless the glider stalls.
+    const stall=1-authority;
+    const angle=atan2(c.vy,hypot(c.speed,c.lateral));
+    const pitch=clip(angle-.184*(smooth(c.wing)-smooth(opening))
+      +(.378*upright*elevator-.48*stall*stall)*dt,-1.22,.93);
+    c.pitch=pitch+.04*c.wing;
+    const drag=.000055*v*v+.26+.32*c.steer**2+.28*bank*bank
+      +1.58*elevator**2+(input.handbrake?19:0);
+    // No thrust after launch. A dive exchanges altitude for airspeed.
+    const next=max(0,v+(-9.81*sin(pitch)-drag)*dt);
     c.gliderSpeed=next;
-    const forward=next*factor;
-    c.speed=forward*cos(heading);c.lateral=forward*sin(heading);c.vy=forward*slope;
+    const forward=next*cos(pitch);
+    c.speed=forward*cos(c.yaw);c.lateral=forward*sin(c.yaw);c.vy=next*sin(pitch);
     c.s+=dt*c.speed;c.d+=dt*c.lateral;c.y+=dt*c.vy;c.glide+=forward*dt;
     if(next<31)return restore('Stall');
+    // A backward crossing must never score a hoop.
     const gate=gates[c.next];
-    if(gate&&c.s>=gate.s){
+    if(gate&&c.speed>0&&c.s>=gate.s){
       const error=hypot((c.d-gate.x)/gate.w,(c.y-gate.y)/gate.h);
       const value=error<=.51?2:error<=1?1:0;
       scores[c.next++]=value;
@@ -1006,19 +1025,19 @@ function createRift(){
     }
     const target=line(c.s);
     c.altitude=c.y-target.y;
-    if(c.s<runway&&(abs(c.d-target.x)>86||c.y<terrain(c.s)+3||c.altitude>89||c.altitude< -83))
+    if(c.s<runway&&(c.s<=lip||abs(c.d-target.x)>86||c.y<terrain(c.s)+3||c.altitude>89||c.altitude< -83))
       return restore('Off course');
-    // Check the bridge deck and its braces as swept slabs.
+    // Keep high approaches below the bridge decks.
     for(const deck of bridges){
       if(abs(c.s-deck)<7.5&&c.y>line(deck).y+52)return restore('Bridge strike');
     }
     if(c.s<runway&&c.y<0)return restore('Short landing');
     if(c.s>=runway){
       if(c.y<=0){
-        if(abs(c.d)>roadWidth(c.s)-1.25||abs(c.lateral)>31||c.vy< -32||abs(c.roll)>.36)
+        if(abs(c.d)>roadWidth(c.s)-1.25||c.speed<30||abs(c.lateral)>36||c.vy< -42||upright<cos(.31))
           return restore('Missed landing');
         c.air=false;c.touchdown=true;c.y=0;c.land=abs(c.vy);c.vy=0;
-        c.lateral*=.33;c.roll=0;c.pitch=0;c.speed*=.98;
+        c.lateral*=.33;c.roll=0;c.pitch=0;c.speed*=.98;c.yaw=atan2(c.lateral,c.speed);
         say('Touchdown  /  Accelerate',1.25);
       }else if(c.s>mouth-95||abs(c.d)>52)return restore('Missed runway');
     }
@@ -1029,23 +1048,27 @@ function createRift(){
 
 function flightCamera(){
   const quiet=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  let wing=0,tilt=0,yaw=0,bank=0;
+  let wing=0,tilt=0,yaw=0,bank=0,recoveries=0;
   return (c,dt,time,race,hit,ratio)=>{
-    const wide=clip(ratio,.45,2);
-    const f=smooth(c.wing),s=c.s;
-    const speed=clip(c.speed/123,0,1);
-    const k=c.s<1&&race<0?1:max(.001,dt);
-    wing=lag(wing,f,6,k);
-    yaw=lag(yaw,c.yaw*(c.air?.64:.51),10,k);
-    const approach=smooth((s-7100)/450);
-    tilt=lag(tilt,c.air?c.pitch*.69-.12-.038*approach:s>lip-77&&s<lip?-.12:0,7,k);
-    bank=lag(bank,quiet?0:c.roll*.18,7,k);
-    const back=7.05+speed*1.25+wing*(2.85+max(0,7/wide-5));
-    const height=2.7+wing*1.15+.3*speed;
-    const eye=new Vector3(c.d-back*sin(yaw),c.y+height-back*tilt,-s+back*cos(yaw));
-    const aim=new Vector3(c.d+9*sin(yaw),c.y+.67+9*tilt,-s-9*cos(yaw));
+    const wide=clip(ratio,.45,2),s=c.s;
+    const airspeed=c.air?c.gliderSpeed:c.speed;
+    const speed=clip(airspeed/162,0,1.12);
+    const k=recoveries!==c.recoveries||s<1&&race<0?1:max(.001,dt);
+    recoveries=c.recoveries;
+    wing=lag(wing,smooth(c.wing),7,k);
+    // Follow the actual flight direction, including sustained turns.
+    const target=c.air?c.yaw:c.yaw*.51;
+    yaw+=lag(0,atan2(sin(target-yaw),cos(target-yaw)),11,k);
+    tilt=lag(tilt,c.air?c.pitch-.055:s>lip-77&&s<lip?-.12:0,10,k);
+    bank=lag(bank,quiet?0:sin(c.roll)*.23,9,k);
+    const back=7.05+speed*1.25+wing*(1.8+max(0,7/wide-5));
+    const height=2.7+wing*.92+.3*speed;
+    const reach=back*cos(tilt)+height*sin(tilt);
+    const eye=new Vector3(c.d-reach*sin(yaw),c.y+height*cos(tilt)-back*sin(tilt),-s+reach*cos(yaw));
+    const aim=new Vector3(c.d+9*cos(tilt)*sin(yaw),c.y+.67+9*sin(tilt),-s-9*cos(tilt)*cos(yaw));
     const focus=new Vector3(c.d,c.y+.5,-s);
-    return {eye,aim,focus,bank,fov:(ratio<1?68:53)+(quiet?6:16)*speed+wing*3};
+    const fov=(ratio<1?68:53)+(quiet?6:17)*speed+wing*(quiet?3:13*speed);
+    return {eye,aim,focus,bank,fov};
   };
 }
 
@@ -5394,7 +5417,7 @@ function makeRiftwing(){
       hub.position.y=.58+.21*u;
       tail.rotation.z=side*(1-u)*1.64;
       tail.scale.set(1,.12+.88*u,.65+.35*u);
-      hinge.rotation.x=.39*side*c.steer+.15-c.pitch*.44;
+      hinge.rotation.x=.41*side*c.steer-.32*c.elevator+.08;
     }
   }};
 }
@@ -14944,7 +14967,7 @@ function clock(t) {
   const ticks=Math.round(t*100);
   return pad(ticks/6000)+':'+pad(ticks/100%60)+'.'+pad(ticks%100);
 }
-function drawGauge(canvas,kph){
+function drawGauge(canvas,kph,limit=512){
   const c=canvas.getContext('2d');
   c.clearRect(0,0,490,366);
   const fade=c.createRadialGradient(245,232,10,245,232,225);
@@ -14952,10 +14975,10 @@ function drawGauge(canvas,kph){
   c.fillStyle=fade;c.fillRect(0,0,490,366);
   c.save();c.translate(245,240);
   // Keep the road-speed sweep familiar. A second cyan band tracks the
-  // additional 170 km/h above the main dial while the booster runs.
+  // extra headroom above the main dial for boost and flight.
   const n=36;
   if(kph>342){
-    const end=-3.63+4.07*Math.min(1,(kph-342)/170);
+    const end=-3.63+4.07*Math.min(1,(kph-342)/(limit-342));
     c.lineWidth=12;c.strokeStyle='#5ceaff';c.beginPath();c.arc(0,0,232,-3.63,end);c.stroke();
   }
   for(let i=0;i<n;i++){
@@ -15464,7 +15487,9 @@ function poses(cars){
       // City traffic is recycled beyond the visible blocks.
       const a=Math.abs(c.s-p.s)>8?1:f;
       o.s=p.s+(c.s-p.s)*a;o.d=p.d+(c.d-p.d)*a;o.y=p.y+(c.y-p.y)*a;
-      o.yaw=p.yaw+(c.yaw-p.yaw)*a;o.roll=p.roll+(c.roll-p.roll)*a;
+      o.yaw=p.yaw+(c.yaw-p.yaw)*a;
+      // Touchdown can reset multiple complete turns of accumulated roll.
+      o.roll=c.glider&&Math.abs(c.roll-p.roll)>Math.PI?c.roll:p.roll+(c.roll-p.roll)*a;
       if(c.bodyRoll!==undefined){
         o.bodyRoll=p.bodyRoll+(c.bodyRoll-p.bodyRoll)*a;
         o.bodyPitch=p.bodyPitch+(c.bodyPitch-p.bodyPitch)*a;
@@ -16580,18 +16605,20 @@ class Rush {
     this.reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   }
   draw(car,time,burst=0) {
-    if(this.reduced?.matches||car.speed<32){this.bend=0;this.last=time;return}
+    const flying=car.glider&&car.air;
+    const speed=flying?car.gliderSpeed:car.speed;
+    if(this.reduced?.matches||speed<32){this.bend=0;this.last=time;return}
     const dt=Math.max(0,Math.min(.12,time-this.last));
     this.last=time;
-    this.bend+=((car.ay||0)*.0075-this.bend)*-Math.expm1(-5*dt);
+    this.bend+=((car.ay||0)*(flying?.0035:.0075)-this.bend)*-Math.expm1(-5*dt);
     const g=this.gl,sh=this.sh;
     g.useProgram(sh.p);
-    g.uniform1f(sh.burst,burst);g.uniform1f(sh.time,time);g.uniform1f(sh.bend,this.bend);
-    g.uniform1f(sh.speed,Math.min(1,(car.speed-32)/72+.13*car.boost));
+    g.uniform1f(sh.burst,burst);g.uniform1f(sh.time,flying?time*1.4:time);g.uniform1f(sh.bend,this.bend);
+    g.uniform1f(sh.speed,Math.min(flying?1.48:1,(speed-32)/72+.13*car.boost));
     g.bindVertexArray(null);
     g.enable(g.BLEND);g.depthMask(false);g.disable(g.DEPTH_TEST);
     g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);
-    g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,burst?160:110);
+    g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,flying?148:burst?160:110);
     g.enable(g.DEPTH_TEST);g.depthMask(true);g.disable(g.BLEND);g.blendFunc(g.ONE,g.ZERO);
   }
 }
@@ -18300,7 +18327,7 @@ function pitBoard(){
 }
 // Project the current velocity onto the upcoming gate plane. This also
 // accounts for the offset between the chase camera and the pilot.
-function flightPath(c,m){
+function flightPath(c,m,bank){
   const cue=$('vector');
   const g=gates[c.next];
   const dist=g?g.s-c.s:Math.max(1,c.y)*c.speed/Math.max(1,-c.vy);
@@ -18313,6 +18340,10 @@ function flightPath(c,m){
   const u=(m[0]*x+m[4]*y+m[8]*z+m[12])/w;
   const v=(m[1]*x+m[5]*y+m[9]*z+m[13])/w;
   const centered=g?Math.hypot((x-g.x)/g.w,(y-g.y)/g.h)<=.51:Math.abs(x)<19&&z< -runway&&z>95-mouth;
+  // The gold pointer shows which way a pull will move the marker.
+  // The two rotation rates differ, so project the control axis too.
+  const axis=Math.atan2(.66*Math.cos(c.pitch)*Math.sin(c.roll),.378*Math.cos(c.roll));
+  cue.style.transform='translate(-50%,-50%) rotate('+(bank-axis)+'rad)';
   cue.style.color=centered?'#6bffec':'#fff';
   cue.style.left=(50+50*u)+'%';
   cue.style.top=(50-50*v)+'%';
@@ -18321,13 +18352,18 @@ function flightPath(c,m){
 function flightHud(){
   const p=player,air=p.air;
   const gas=padActive?'RT':touchUI.matches?'Gas':'W / ↑';
-  const dive=padActive?'RT':touchUI.matches?'Dive':'W / ↑';
-  const pull=padActive?'LT':touchUI.matches?'Lift':'S / ↓';
+  const roll=padActive?'LS':touchUI.matches?'◀ ▶':'A/D';
+  const push=padActive?'RT':touchUI.matches?'Push':'W';
+  const pull=padActive?'LT':touchUI.matches?'Pull':'S';
   const stage=p.touchdown?'Drive':air?'Flight':'Launch';
   const hint=p.touchdown?(p.s<7960?gas+'  Accelerate through the tunnel':''):
-    !air?gas+'  Accelerate off the cliff':!p.armed?'Release throttle to glide':
-    p.s>6960?'Level the wings  ·  Land on the runway':
-    p.s<1610?dive+'  Dive     '+pull+'  Pull up':p.s<2100?'Aim the marker through the center':'';
+    !air?gas+'  Launch     ·     '+roll+'  Roll in flight':!p.armed?'Release throttle to glide':
+    p.s>6840?'Roll level  ·  Land on the runway':
+    p.s<1810?roll+'  Roll    '+pull+'  Pull toward gold    '+push+'  Push away':
+    p.s<2350?'Roll the other way to level out':'';
+  const angle=Math.round(Math.atan2(-Math.sin(p.roll),Math.cos(p.roll))*180/Math.PI);
+  const reading=air?'Bank  '+Math.abs(angle)+'°'+(angle>0?' R':angle<0?' L':''):'';
+  if($('bankReadout').textContent!==reading)$('bankReadout').textContent=reading;
   const g=gates[p.next];
   const target=g?'Gate  '+(p.next+1)+' / '+gates.length+'     '+Math.max(0,Math.round(g.s-p.s))+' m':air?'Final approach':p.s<8530?'Tunnel run':'Finish straight';
   const stats=p.passed+' passed    '+p.clean+' clean';
@@ -18336,8 +18372,8 @@ function flightHud(){
   if($('flightStats').textContent!==stats)$('flightStats').textContent=stats;
   if($('flightStage').textContent!==stage){
     $('flightStage').textContent=stage;
-    gasButton.textContent=air?'Dive':'Gas';
-    brakeButton.textContent=air?'Lift':'Brake';
+    gasButton.textContent=air?'Push':'Gas';
+    brakeButton.textContent=air?'Pull':'Brake';
     boostButton.textContent=air?'Drag':'Stop';
   }
 }
@@ -18378,7 +18414,7 @@ function hud(){
 
   if(lastSpeed!==kmh){
     $('speed').textContent=lastSpeed=kmh;
-    drawGauge($('gauge'),kmh);
+    drawGauge($('gauge'),kmh,player.glider?650:512);
   }
   const rank=place(),first=rank===1;
   if($('place').textContent!==String(rank))$('place').textContent=rank;
@@ -18452,7 +18488,11 @@ function draw(dt,input={}){
       const q=renderer.pursuit,k=c.index*4;
       q[k]=p.x;q[k+1]=c.y+1;q[k+2]=p.z;q[k+3]=c.flash;
     }
-    m.root.rotation.set(c.pitch,-angle,c.roll);
+    // Flare just before the wheels meet the runway. This is a visual
+    // attitude change only. Touchdown still checks the pilot's bank.
+    const flare=c.glider&&c.air&&c.y<7&&c.s>=runway?Math.max(0,c.y/7):1;
+    const level=flare<1&&Math.cos(c.roll)>.95;
+    m.root.rotation.set(c.pitch*flare,-angle,level?Math.sin(c.roll)*flare:c.roll);
     const threshold=(event.lap?7:event.id===2?10:9)+quality*14;
     const distant=m.detail&&gap>threshold+(m.far?-2:1);
     m.far=!!distant;
@@ -18496,7 +18536,7 @@ function draw(dt,input={}){
   world.tick(dt,station,t,race);
   if(!player.glider)dust.update(dt,cars,t,event);
   renderer.render(world.scene,cam,contact);
-  if(player.glider)flightPath(player,renderer.vp);
+  if(player.glider)flightPath(player,renderer.vp,cam.bank);
   if(!player.glider){
     fire.update(dt,cars,input,t,mode,models,event);
     if(fire.backfire&&mode==='race')audio.backfire(fire.backfire);
